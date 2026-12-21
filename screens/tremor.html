@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tremor · Future UI</title>
+<link rel="stylesheet" href="../core/base.css">
+<style>
+:root{--bg:#080303;--ink:#fff0ea;--dim:#b38f84;--line:#3a1b14;--a:#ff5226;--font:'Martian Mono',monospace}
+body{font-size:12px;font-stretch:78%}
+main{display:grid;grid-template:minmax(0,1fr) 150px/minmax(0,1fr) min(37vw,560px)}
+#globe{grid-area:1/1}#sec{grid-area:1/2;border-left:1px solid var(--line)}
+#tl{grid-area:2/1;border-top:1px solid var(--line)}#gr{grid-area:2/2;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+#ev{position:absolute;left:24px;top:20px;z-index:2;pointer-events:none;max-width:min(46%,430px)}
+#mag{font:800 clamp(84px,12vw,184px)/.76 'Big Shoulders Display','Martian Mono',sans-serif;color:var(--a);letter-spacing:-.02em;text-shadow:0 0 50px #ff522655}
+#plc{font-size:16px;line-height:1.35;margin-top:18px;font-weight:500}#meta{color:var(--dim);margin-top:6px;line-height:1.6}
+#list{position:absolute;left:24px;bottom:16px;z-index:2;width:min(330px,44%)}#list h2{color:var(--a);font-weight:600;margin-bottom:6px}
+#list button{display:grid;grid-template-columns:34px 1fr auto;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:5px 6px;background:#080303b0;align-items:baseline}
+#list button:hover{background:#ff522622}#list button.on{background:var(--a);color:#160400}#list button.on span{color:#3b0e00}
+#list b{font-size:14px;font-weight:700}#list button em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list span{color:var(--dim)}
+#inj{position:absolute;right:18px;bottom:16px;width:196px;z-index:2}#inj label{display:flex;justify-content:space-between;color:var(--dim)}#inj b{color:var(--ink)}
+#src{position:absolute;right:18px;top:18px;z-index:2;text-align:right;color:var(--dim);line-height:1.6;max-width:190px}#src b{color:var(--ink);display:block;font-weight:600}
+@media(max-height:720px){#list button:nth-of-type(n+5){display:none}main{grid-template-rows:minmax(0,1fr) 120px}}
+@media(max-width:900px){main{display:block}#globe{height:88vh}#sec{height:520px;border:0}#tl,#gr{height:170px;border-left:0}#ev{max-width:70%}#plc{font-size:14px}#src{display:none}#list{width:calc(100% - 48px)}#inj{display:none}}
+</style></head><body>
+<main>
+ <div class="cv" id="globe"><div id="ev"><div id="mag"></div><p id="plc"></p><p id="meta"></p></div><div id="src"><b></b><span></span></div>
+  <div id="list"><h2>Strongest in the last 24 hours</h2><div></div></div>
+  <div id="inj"><label for="im"><span>Strike magnitude</span><b id="iv"></b></label><input type="range" id="im" min="4" max="9.2" step=".1" value="7.8"></div></div>
+ <div class="cv" id="sec"></div><div class="cv" id="tl"></div><div class="cv" id="gr"></div>
+</main>
+<script src="../assets/data/earth.js"></script><script src="../assets/data/quakes.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script>
+<script>
+const{lerp,clamp,TAU,RAD,glow,text,rgba,set}=FX,HOT='#ff5226',EMB='#ff9a5c',WH='#fff0ea',DIM='#b38f84',ICE='#a9e6ff';
+const ll=(lon,lat,r=1)=>[r*Math.cos(lat*RAD)*Math.cos(lon*RAD),r*Math.cos(lat*RAD)*Math.sin(lon*RAD),r*Math.sin(lat*RAD)];
+/* real Global Seismographic Network stations */
+const ST=[['COLA','Alaska',64.87,-147.86],['KIP','Hawaii',21.42,-158.01],['ANMO','New Mexico',34.95,-106.46],['SSPA','Pennsylvania',40.64,-77.89],['NNA','Peru',-11.99,-76.84],['TRQA','Argentina',-38.06,-61.98],['PMSA','Antarctica',-64.77,-64.05],['PAB','Spain',39.54,-4.35],['KONO','Norway',59.65,9.6],['LVZ','Kola',67.9,34.65],['FURI','Ethiopia',8.9,38.68],['SUR','South Africa',-32.38,20.81],['CHTO','Thailand',18.81,98.94],['TATO','Taiwan',24.97,121.5],['MAJO','Japan',36.55,138.2],['GUMO','Guam',13.59,144.87],['CTAO','Queensland',-20.09,146.25],['SNZO','New Zealand',-41.31,174.7]].map((s,i)=>({c:s[0],n:s[1],v:ll(s[3],s[2]),i,d:0,k:0}));
+/* travel times in seconds by distance in degrees, rounded from the IASP91 tables */
+const TD=[0,10,20,30,40,50,60,70,80,90,100],TP=[0,145,275,370,458,538,610,676,734,786,832],TS=[0,260,495,665,825,970,1100,1220,1330,1430,1500];
+const interp=(X,Y,x)=>{if(x>=X[X.length-1])return null;let i=0;while(X[i+1]<x)i++;return lerp(Y[i],Y[i+1],(x-X[i])/(X[i+1]-X[i]))};
+const arrP=d=>d<100?interp(TD,TP,d):d<142?null:1180+(d-142)*.85,arrS=d=>d<100?interp(TD,TS,d):null,arrR=d=>d*111.19/3.6;
+const frontP=t=>interp(TP,TD,t),frontS=t=>interp(TS,TD,t),frontR=t=>t*3.6/111.19;
+let Q=[],cur=null,clock=0,feed={live:false,t:0};
+const load=(e,t,live)=>{Q=e.map(q=>({t:q[0],lon:q[1],lat:q[2],z:q[3],m:q[4],p:q[5]||'Unnamed region',v:ll(q[1],q[2])})).sort((a,b)=>a.t-b.t);feed={live,t};stats();list();FX.$('#src b').textContent=live?'Live from the USGS':'Recorded sample';FX.$('#src span').textContent=`${Q.length} earthquakes, ${live?'updated':'captured'} ${new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`};
+const strongest=()=>[...Q].sort((a,b)=>b.m-a.m).slice(0,7);
+function list(){const b=FX.$('#list div');b.innerHTML='';for(const q of strongest()){const x=FX.el('button',{type:'button'},FX.el('b',{textContent:q.m.toFixed(1)}),FX.el('em',{textContent:q.p.replace(/^\d+ km \w+ of /,'')}),FX.el('span',{textContent:Math.round(q.z)+' km'}));x.onclick=()=>{fire(q);FX.sound.boom()};q.b=x;b.append(x)}mark()}
+const mark=()=>Q.forEach(q=>q.b&&q.b.classList.toggle('on',q===cur));
+function fire(q,far=true){cur=q;clock=0;for(const s of ST){s.d=Math.acos(clamp(s.v[0]*q.v[0]+s.v[1]*q.v[1]+s.v[2]*q.v[2],-1,1))/RAD;s.p=arrP(s.d);s.s=arrS(s.d);s.r=arrR(s.d);s.hit=0}ST.sort((a,b)=>a.d-b.d);
+ set('mag',q.m.toFixed(1));set('plc',q.p);set('meta',`${q.syn?'Simulated strike':ago(q.t)}, ${Math.round(q.z)} km deep. Energy ${energy(q.m)}.`);mark();if(far){let y=(q.lon+90)*RAD-.42;cam.want=[y+Math.round((cam.yaw-y)/TAU)*TAU,clamp(q.lat*RAD*.8+.08,-1.1,1.1)]}}
+const ago=t=>{const m=Math.max(0,(Date.now()-t)/6e4);return m<60?Math.round(m)+' minutes ago':m<2880?Math.round(m/60)+' hours ago':new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const energy=m=>{const t=10**(1.5*m+4.8)/4.184e9;return t>=1e9?(t/1e9).toFixed(1)+' gigatons':t>=1e6?(t/1e6).toFixed(1)+' megatons':t>=1e3?(t/1e3).toFixed(1)+' kilotons':t>=1?t.toFixed(0)+' tons of TNT':(t*1000).toFixed(0)+' kg of TNT'};
+
+const G=FX.canvas('#globe'),cam=new FX.Orbit('#globe',{yaw:0,pitch:.3,dist:4.6,min:1.7,max:9,fov:.62,spin:.03,cx:.55,cy:.5});
+const small=()=>innerWidth<901;G.onsize=()=>{cam.cx=small()?.5:.635;cam.cy=small()?.44:.5};G.onsize();
+for(const e of['#list','#inj'])FX.$(e).addEventListener('pointerdown',v=>v.stopPropagation());
+const DOT=[];{const m=EARTH.mask,L=(la,lo)=>{const j=clamp(Math.floor(90-la),0,179),i=((Math.floor(lo+180)%360)+360)%360,k=j*360+i;return parseInt(m[k>>2],16)>>(3-(k&3))&1};for(let la=-84;la<84;la+=1.45)for(let lo=-180;lo<180;lo+=1.45/Math.cos(la*RAD))if(L(la,lo))DOT.push(ll(lo,la))}
+const LINES=a=>a.map(r=>{const o=[];for(let i=0;i<r.length;i+=2)o.push(ll(r[i],r[i+1]));return o}),COAST=LINES(EARTH.land),PLATE=LINES(EARTH.plates);
+const sun=()=>{const d=new Date(),n=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5,dec=-23.44*Math.cos(TAU*(n+10)/365),lon=180-(d.getUTCHours()+d.getUTCMinutes()/60)*15;return ll(lon,dec)};let SUN=sun();
+const o=[0,0,0,0];let hz=0;const vis=()=>o[2]<hz;
+function seg(g,arr,r=1){for(const L of arr){let up=true;for(const p of L){cam.p(p[0]*r,p[1]*r,p[2]*r,o);if(!vis()){up=true;continue}up?g.moveTo(o[0],o[1]):g.lineTo(o[0],o[1]);up=false}}}
+/* circle at angular distance d around unit vector v */
+function ring(g,v,d){const a=Math.abs(v[2])<.9?[0,0,1]:[1,0,0],x=[v[1]*a[2]-v[2]*a[1],v[2]*a[0]-v[0]*a[2],v[0]*a[1]-v[1]*a[0]],l=Math.hypot(...x);x.forEach((_,i)=>x[i]/=l);const y=[v[1]*x[2]-v[2]*x[1],v[2]*x[0]-v[0]*x[2],v[0]*x[1]-v[1]*x[0]],c=Math.cos(d*RAD),s=Math.sin(d*RAD);let up=true;for(let i=0;i<=96;i++){const q=i/96*TAU,k=Math.cos(q)*s,m=Math.sin(q)*s;cam.p(v[0]*c+x[0]*k+y[0]*m,v[1]*c+x[1]*k+y[1]*m,v[2]*c+x[2]*k+y[2]*m,o);if(!vis()){up=true;continue}up?g.moveTo(o[0],o[1]):g.lineTo(o[0],o[1]);up=false}}
+function drawGlobe(dt,t){const g=G.g;G.clear();if(cam.want&&!cam.down){const k=1-Math.exp(-dt*2.4);cam.yaw=lerp(cam.yaw,cam.want[0],k);cam.pitch=lerp(cam.pitch,cam.want[1],k);if(Math.abs(cam.yaw-cam.want[0])<.004)cam.want=null}else if(cam.down)cam.want=null;cam.update(dt);cam.view(G.w,G.h);hz=cam.dist-1/cam.dist;
+ cam.p(0,0,0,o);const cx=o[0],cy=o[1],R=cam.f/Math.sqrt(cam.dist**2-1);
+ const H=g.createRadialGradient(cx,cy,R*.96,cx,cy,R*1.22);H.addColorStop(0,'rgba(255,82,38,.42)');H.addColorStop(.12,'rgba(255,82,38,.16)');H.addColorStop(1,'rgba(255,82,38,0)');g.fillStyle=H;g.beginPath();g.arc(cx,cy,R*1.22,0,TAU);g.fill();
+ const B=g.createRadialGradient(cx-R*.3,cy-R*.4,R*.1,cx,cy,R);B.addColorStop(0,'#260d08');B.addColorStop(1,'#0b0403');g.fillStyle=B;g.beginPath();g.arc(cx,cy,R,0,TAU);g.fill();
+ g.beginPath();const gr=[];for(let la=-60;la<=60;la+=30){const L=[];for(let lo=-180;lo<=180;lo+=6)L.push(ll(lo,la));gr.push(L)}for(let lo=-180;lo<180;lo+=30){const L=[];for(let la=-84;la<=84;la+=6)L.push(ll(lo,la));gr.push(L)}seg(g,gr);g.strokeStyle='rgba(255,120,80,.09)';g.lineWidth=1;g.stroke();
+ const s=Math.max(1.3,R/250);for(const d of DOT){cam.p(d[0],d[1],d[2],o);if(!vis())continue;const day=clamp((d[0]*SUN[0]+d[1]*SUN[1]+d[2]*SUN[2])*3+.5);g.fillStyle=day>.5?'rgba(255,190,160,.62)':'rgba(214,92,58,.42)';g.fillRect(o[0]-s/2,o[1]-s/2,s,s)}
+ g.beginPath();seg(g,COAST);g.strokeStyle='rgba(255,160,125,.5)';g.lineWidth=1;g.stroke();
+ glow(g,HOT,1.1,c=>seg(c,PLATE,1.001),.12);
+ for(const q of Q){const on=q===cur,h=.012+Math.pow(Math.max(0,q.m)/8,2)*.42;cam.p(q.v[0],q.v[1],q.v[2],o);if(!vis())continue;const x=o[0],y=o[1];cam.p(q.v[0]*(1+h),q.v[1]*(1+h),q.v[2]*(1+h),o);g.strokeStyle=on?'#fff':q.z>150?ICE:EMB;g.lineWidth=q.m>4.5?2.2:1.1;g.beginPath();g.moveTo(x,y);g.lineTo(o[0],o[1]);g.stroke();if(q.m>4){g.fillStyle='#fff';g.fillRect(o[0]-1.5,o[1]-1.5,3,3)}q.x=o[0];q.y=o[1];q.sx=x;q.sy=y}
+ if(cur){const p=frontP(clock),S=frontS(clock),r=frontR(clock);if(p!==null&&p!==undefined)glow(g,'#ffffff',1.6,c=>ring(c,cur.v,p),.22);if(S!==null&&S!==undefined)glow(g,EMB,2,c=>ring(c,cur.v,S),.25);if(r<180){glow(g,HOT,3,c=>ring(c,cur.v,r),.3);g.beginPath();for(let k=1;k<7;k++)if(r-k*2.2>0)ring(g,cur.v,r-k*2.2);g.strokeStyle='rgba(255,82,38,.3)';g.lineWidth=1;g.stroke()}
+  cam.p(cur.v[0],cur.v[1],cur.v[2],o);if(vis()){const k=14+6*Math.sin(t*4);g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.moveTo(o[0]-k-14,o[1]);g.lineTo(o[0]-k,o[1]);g.moveTo(o[0]+k,o[1]);g.lineTo(o[0]+k+14,o[1]);g.moveTo(o[0],o[1]-k-14);g.lineTo(o[0],o[1]-k);g.moveTo(o[0],o[1]+k);g.lineTo(o[0],o[1]+k+14);g.stroke();g.strokeRect(o[0]-k*.7,o[1]-k*.7,k*1.4,k*1.4)}}
+ for(const q of ST){cam.p(q.v[0],q.v[1],q.v[2],o);if(!vis())continue;const a=q.hit;g.fillStyle=a>.05?'#fff':ICE;g.beginPath();g.moveTo(o[0],o[1]-6);g.lineTo(o[0]+5,o[1]+3);g.lineTo(o[0]-5,o[1]+3);g.closePath();g.fill();if(a>.05){g.strokeStyle=rgba('#a9e6ff',a);g.lineWidth=1.5;g.strokeRect(o[0]-12*(2-a),o[1]-1.5-12*(2-a),24*(2-a),24*(2-a))}text(g,q.c,o[0]+8,o[1]+3,{size:11,color:'rgba(190,235,255,.85)'})}
+ const nt=[['P',"rgba(255,255,255,1)"],['S',EMB],['Surface',HOT]];if(!small()){let x=G.w-18;const y=G.h-86;nt.slice().reverse().forEach(([n,c])=>{text(g,n,x,y,{size:12,color:c,align:'right'});x-=g.measureText(n).width+14});text(g,'Wavefronts',G.w-18,y-18,{size:12,color:DIM,align:'right'})}}
+/* record section: every station's trace, sorted by distance, so arrivals fall on travel-time curves */
+const pulse=(x,w,f,ph)=>x<0?0:Math.exp(-x/w)*(1-Math.exp(-x/(w*.12)))*Math.sin(x*f+ph);
+const wave=(s,t)=>{let v=FX.noise(t*.21+s.i*77,s.i)*.035+FX.noise(t*.9,s.i*3)*.02;const m=cur.m,A=clamp(Math.pow(10,(m-6.2)*.3),.22,1.7),g=1/(1+s.d*.012);if(s.p!=null)v+=A*g*.5*pulse(t-s.p,48,.42,s.i);if(s.s!=null)v+=A*g*.8*pulse(t-s.s,80,.25,s.i*2);v+=A*g*1.25*pulse(t-s.r,190,.105+.00012*Math.max(0,t-s.r),0)*(cur.z>150?.25:1);return v};
+const SEC=FX.canvas('#sec'),TM=2700;
+function drawSec(){const g=SEC.g,w=SEC.w,h=SEC.h,x0=112,W=w-x0-20,y0=46,rh=(h-y0-28)/ST.length;SEC.clear();text(g,'Record section',20,25,{size:13,weight:600,color:HOT});text(g,'nearest station first',w-20,25,{size:12,color:DIM,align:'right'});const X=t=>x0+W*t/TM;
+ for(let m=0;m<=45;m+=5){g.fillStyle='rgba(255,120,80,.12)';g.fillRect(X(m*60),y0,1,h-y0-24);if(m%10===0)text(g,m+(m?'':' min'),X(m*60),h-9,{size:11.5,color:DIM,align:m?'center':'left'})}
+ const curve=(k,c)=>{glow(g,c,1.2,q=>{let up=true;ST.forEach((s,i)=>{if(s[k]==null||s[k]>TM){up=true;return}const y=y0+rh*(i+.5);up?q.moveTo(X(s[k]),y):q.lineTo(X(s[k]),y);up=false})},.14)};
+ g.save();g.beginPath();g.rect(0,y0-6,w-16,h-y0-14);g.clip();const n=Math.min(TM,clock);
+ ST.forEach((s,i)=>{const y=y0+rh*(i+.5),e=Math.abs(wave(s,clock));s.hit=Math.max(s.hit*.96,clamp(e*2.4-.2));text(g,s.c,20,y+4,{size:12.5,weight:600,color:s.hit>.1?'#fff':ICE});text(g,Math.round(s.d)+'°',98,y+4,{size:11.5,color:DIM,align:'right'});g.beginPath();const st=TM/W*1.4;for(let t=0;t<=n;t+=st){const v=wave(s,t)*rh*1.7;t?g.lineTo(X(t),y-v):g.moveTo(X(t),y-v)}g.strokeStyle='#ffd9cb';g.lineWidth=1.05;g.stroke();g.fillStyle='rgba(255,120,80,.22)';g.fillRect(X(n),y,Math.max(0,x0+W-X(n)),1)});g.restore();
+ curve('p','#ffffff');curve('s',EMB);curve('r',HOT);const a=X(n);g.fillStyle='#fff';g.fillRect(a,y0-6,1.5,h-y0-18)}
+let ST0={},range=[0,1];const TLc=FX.canvas('#tl'),GRc=FX.canvas('#gr');
+function stats(){const M=Q.map(q=>q.m).sort((a,b)=>a-b);const bins={};M.forEach(m=>{const k=Math.round(m*10);bins[k]=(bins[k]||0)+1});const mc=4.3,ab=M.filter(m=>m>=mc-.05),mean=ab.reduce((a,b)=>a+b,0)/ab.length;ST0={M,mc,b:.4343/(mean-mc+.05),n:ab.length};range=[Q[0].t,Q[Q.length-1].t]}
+function drawTl(){const g=TLc.g,w=TLc.w,h=TLc.h,x=24,W=w-48,b=h-26;TLc.clear();text(g,'Last 24 hours',x,22,{size:13,weight:600,color:HOT});const X=t=>x+W*(t-range[0])/(range[1]-range[0]),Y=m=>b-(b-34)*clamp(m/7.5);for(const m of[2,4,6]){g.fillStyle='rgba(255,120,80,.14)';g.fillRect(x,Y(m),W,1);text(g,'M'+m,x+W,Y(m)-3,{size:11,color:DIM,align:'right'})}
+ for(const q of Q){const a=X(q.t),on=q===cur;g.fillStyle=on?'#fff':q.m>=4.5?HOT:q.z>150?ICE:'rgba(255,154,92,.6)';g.fillRect(a-(on?1.5:.75),Y(q.m),on?3:1.5,b-Y(q.m));if(q.m>=4.5||on)g.fillRect(a-3,Y(q.m)-3,6,6)}g.fillStyle='#3a1b14';g.fillRect(x,b,W,1);for(let t=Math.ceil(range[0]/144e5)*144e5;t<range[1];t+=144e5)text(g,new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),X(t),b+16,{size:11.5,color:DIM,align:'center'})}
+function drawGr(){const g=GRc.g,w=GRc.w,h=GRc.h,x=176,W=w-x-20,b=h-26,t=18;GRc.clear();text(g,'Size law',20,25,{size:13,weight:600,color:HOT});text(g,'b = '+ST0.b.toFixed(2),20,52,{size:18,weight:600});text(g,'Quakes at or',20,72,{size:11.5,color:DIM});text(g,'above magnitude',20,87,{size:11.5,color:DIM});const X=m=>x+W*clamp(m/7),Y=n=>b-(b-t)*Math.log10(Math.max(1,n))/3;for(let k=0;k<=3;k++){g.fillStyle='rgba(255,120,80,.14)';g.fillRect(x,Y(10**k),W,1);text(g,10**k,x-6,Y(10**k)+(k===3?8:4),{size:11,color:DIM,align:'right'})}for(let m=0;m<=7;m++)text(g,m?m:'M',X(m),b+16,{size:11.5,color:DIM,align:'center'});
+ const N=ST0.M.length;g.fillStyle=EMB;ST0.M.forEach((m,i)=>g.fillRect(X(m)-1.5,Y(N-i)-1.5,3,3));glow(g,'#ffffff',1.4,c=>{const f=m=>ST0.n*10**(-ST0.b*(m-ST0.mc));c.moveTo(X(ST0.mc),Y(f(ST0.mc)));const e=ST0.mc+Math.log10(ST0.n)/ST0.b;c.lineTo(X(Math.min(7,e)),Y(f(Math.min(7,e))))});if(cur){g.fillStyle='rgba(255,255,255,.6)';g.fillRect(X(cur.m),t,1,b-t)}}
+const im=FX.range('#im',v=>set('iv','M '+v.toFixed(1)));im.set(7.8);
+/* click: pick a quake, or strike the planet where you clicked */
+G.box.addEventListener('click',e=>{if(cam.moved>5||e.target!==G.c)return;const r=G.box.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=12;for(const q of Q)if(q.sx!==undefined){const d=Math.min(Math.hypot(q.x-mx,q.y-my),Math.hypot(q.sx-mx,q.sy-my));if(d<bd&&q.m>2.5){bd=d;b=q}}if(b)return fire(b,false);
+ const a=(mx-cam.ox)/cam.f,u=-(my-cam.oy)/cam.f,D=cam.dist,k=1+a*a+u*u,disc=D*D-k*(D*D-1);if(disc<0)return;const d=(D-Math.sqrt(disc))/k,A=a*d,U=u*d,F=d-D,bb=F*cam.cp+U*cam.sp,z=U*cam.cp-F*cam.sp,x=A*cam.cyw-bb*cam.syw,y=A*cam.syw+bb*cam.cyw;strike(Math.atan2(y,x)/RAD,Math.asin(clamp(z,-1,1))/RAD,+im.value)});
+function strike(lon,lat,m){fire({t:Date.now(),lon,lat,z:12,m,p:`Strike at ${Math.abs(lat).toFixed(1)}° ${lat<0?'S':'N'}, ${Math.abs(lon).toFixed(1)}° ${lon<0?'W':'E'}`,v:ll(lon,lat),syn:true},false);FX.sound.boom()}
+load(QUAKES.e,QUAKES.t,false);fire(strongest()[0]);clock=560;cam.yaw=cam.want[0]-.5;
+async function live(){try{const r=await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson');const j=await r.json(),e=j.features.filter(f=>f.properties.type==='earthquake'&&f.properties.mag!=null).map(f=>[f.properties.time,...f.geometry.coordinates,f.properties.mag,f.properties.place]);if(e.length>10){const first=!feed.live;load(e,j.metadata.generated,true);if(first){fire(strongest()[0]);clock=300}}}catch(e){}}
+live();setInterval(live,3e5);setInterval(()=>SUN=sun(),6e4);
+FX.loop((dt,t)=>{clock+=dt*62;if(clock>3100){const T=strongest();fire(T[(T.indexOf(cur)+1)%T.length])}drawGlobe(dt,t);drawSec();drawTl();drawGr()});
+FX.mount({id:'tremor',hint:'Click anywhere on the globe to strike it. Drag to turn, scroll to zoom.',about:'Every spike is a real earthquake from the past day, fetched from the US Geological Survey when this page opens. Pick one and its waves spread at real travel speeds, about sixty times faster than life. Eighteen real stations record them in turn. The waveforms are modelled, but the arrival times are right.',tries:['Set the magnitude to 9 and click the Pacific.','Watch the record section: the P, S and surface arrivals line up into three curves.','Find the shadow zone, where the core hides the P wave from distant stations.'],credit:'Earthquakes: USGS. Coastlines: Natural Earth. Plate boundaries: Bird 2003. Travel times: after IASP91.'});
+FX.auto(()=>{const T=strongest();fire(T[(T.indexOf(cur)+1)%T.length])},34);
+</script></body></html>

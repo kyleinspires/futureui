@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core · Future UI</title>
+<link rel="stylesheet" href="../core/base.css">
+<style>
+:root{--bg:#02040c;--ink:#e9f1ff;--dim:#8498c4;--line:#16264d;--a:#4c9dff;--hot:#ff5a3c;--font:'Saira',sans-serif}
+body{font-stretch:88%}
+main{display:grid;grid-template:minmax(0,1fr) 200px/minmax(300px,1fr) minmax(300px,34vw) minmax(300px,1fr)}
+#col{grid-area:1/2/3/3;border-inline:1px solid var(--line)}
+section{padding:18px 22px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+h2{font:600 15px/1.2 var(--font);color:var(--a);margin-bottom:10px}h2 em{float:right;font-style:normal;color:var(--dim);font-weight:400;font-size:13px}
+#over{position:absolute;inset:0;z-index:1;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:18px 20px}
+#over b{font:200 clamp(48px,5.4vw,92px)/.9 var(--font);font-stretch:60%;display:block;text-shadow:0 0 30px #000,0 0 6px #000}#over span{font-size:14px;color:#cfe0ff;text-shadow:0 0 8px #000;display:block;max-width:11em}
+#msg{font-size:15px;font-weight:600;background:#02040cd9;padding:7px 14px;border:1px solid currentColor;align-self:center}
+.fads{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;flex:1;min-height:150px}
+.fad{display:flex;flex-direction:column;cursor:ns-resize;touch-action:none;min-height:0}.fad .tr{flex:1;position:relative;border:1px solid var(--line);min-height:0;background:repeating-linear-gradient(0deg,transparent 0 9%,var(--line) 9% calc(9% + 1px))}
+.fad i{position:absolute;inset:auto 0 0;background:linear-gradient(0deg,color-mix(in srgb,var(--c) 12%,transparent),var(--c));border-top:3px solid #fff;box-shadow:0 -4px 26px var(--c)}
+.fad p{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;margin-top:7px;font-size:13px;color:var(--dim)}.fad p b{font-size:19px;font-weight:600;color:var(--ink)}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.btns button{padding:11px 4px;font-weight:600}.btns .danger{border-color:var(--hot);color:var(--hot)}.btns .danger:hover{background:var(--hot);color:#000}
+#phase{flex:1;min-height:110px}#flow{flex:1;min-height:150px;cursor:pointer}
+#log{font-size:13px;line-height:1.55;overflow:hidden;flex:1}#log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}#log li:first-child{color:var(--ink)}#log li b{color:var(--hot);font-weight:600}#log time{color:var(--a);margin-right:8px}
+.l2,.r2{border-top:1px solid var(--line)}
+.crit{--a:#ff5a3c;--line:#4a1a16}
+@media(max-height:760px){main{grid-template-rows:minmax(0,1fr) 160px}section{padding:12px 18px}}
+@media(max-width:900px){main{display:flex;flex-direction:column}#col{order:-1;height:74vh}.fads{height:240px;flex:none}#phase,#flow{height:260px;flex:none}#log{height:180px;flex:none}section{border-top:1px solid var(--line)}#strips{height:180px;flex:none!important}}
+</style></head><body>
+<main>
+ <section><h2>Injection control<em id="mode">Automatic</em></h2><div class="fads" id="fads"></div>
+  <div class="btns"><button id="auto" aria-pressed="true">Regulate</button><button id="over1">Overdrive</button><button id="scram">Scram</button><button id="eject" class="danger">Eject</button></div></section>
+ <div class="cv" id="col"><div id="over"><div><b id="pw"></b><span id="warp"></span></div><div id="msg" role="status"></div></div></div>
+ <section><h2>Power distribution<em>click a system to cut it</em></h2><div class="cv" id="flow"></div></section>
+ <section class="l2" style="grid-area:2/1"><h2>Core telemetry</h2><div class="cv" id="strips" style="flex:1"></div></section>
+ <section class="r2" style="grid-area:2/3;display:grid;grid-template-columns:1fr 1fr;gap:18px"><div style="display:flex;flex-direction:column;min-height:0"><h2>Stability map</h2><div class="cv" id="phase"></div></div><div style="display:flex;flex-direction:column;min-height:0"><h2>Log</h2><ul id="log"></ul></div></section>
+</main>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script>
+<script>
+const{lerp,clamp,TAU,glow,text,rgba,set,Strip}=FX,BLUE='#4c9dff',VIO='#b18cff',HOT='#ff5a3c',WH='#e9f1ff',DIM='#8498c4';
+/* Plant state. Mismatch between injectors becomes waste heat, heat squared presses on the field, and a weak field bleeds integrity. */
+const S={m:.55,am:.52,field:.72,cool:.55,T:.42,P:.5,I:1,ph:0,online:1,auto:true,breach:-1,restart:0,flash:0,r:1};const SP={...S};
+const FAD=[['m','Matter','#4c9dff'],['am','Antimatter','#ff66c4'],['field','Field','#b18cff'],['cool','Coolant','#55f0ff']];
+const SYS=[['Warp field',.34],['Shields',.16],['Impulse',.12],['Sensors',.08],['Gravity',.07],['Life support',.06],['Computer',.05],['Transport',.04]].map(a=>({n:a[0],w:a[1],on:true,v:0,y:0}));
+const lg=(m,hot)=>{const l=document.getElementById('log'),li=FX.el('li',{},FX.el('time',{textContent:new Date().toTimeString().slice(0,8)}));li.append(hot?FX.el('b',{textContent:m}):m);l.prepend(li);while(l.children.length>9)l.lastChild.remove()};
+const box=FX.$('#fads');for(const F of FAD){const[k,n,c]=F,i=FX.el('i'),v=FX.el('b'),d=FX.el('div',{class:'fad',role:'slider',tabIndex:0,'aria-label':n,'aria-valuemin':0,'aria-valuemax':100},FX.el('div',{class:'tr'},i),FX.el('p',{},n,v));d.style.setProperty('--c',c);box.append(d);
+ const f=(x,y,w,h)=>{setAuto(false);SP[k]=clamp(1-y/(h-32))};FX.drag(d,{down:f,move:f});d.addEventListener('keydown',e=>{const s={ArrowUp:.04,ArrowDown:-.04}[e.key];if(s){e.preventDefault();e.stopPropagation();setAuto(false);SP[k]=clamp(SP[k]+s)}});F.push(i,v,d)}
+function setAuto(v){S.auto=v;FX.$('#auto').setAttribute('aria-pressed',v);set('mode',v?'Automatic':'Manual')}
+FX.$('#auto').onclick=()=>{setAuto(!S.auto);lg(S.auto?'Regulator engaged':'Regulator released');FX.sound.ok()};
+function over(){if(!S.online)return;setAuto(false);SP.m=.96;SP.am=.97;SP.field=.86;SP.cool=.8;lg('Overdrive: injectors to 96%',1);FX.sound.sweep()}FX.$('#over1').onclick=over;
+FX.$('#scram').onclick=()=>{SP.m=SP.am=0;SP.cool=1;SP.field=.95;setAuto(false);lg('Scram: injectors closed');FX.sound.no();S.restart=9};
+FX.$('#eject').onclick=()=>{if(!S.online)return;S.online=0;S.breach=-1;SP.m=SP.am=0;lg('Core ejected',1);FX.sound.boom();S.restart=7};
+const hist={p:new Strip(300),t:new Strip(300),i:new Strip(300,1)},trail=[];
+const LIM=.8;let lastA=0,wasHot=false;
+function step(dt,t){
+ if(S.auto&&S.online){const want=.56+.1*Math.sin(t*.21)+.05*Math.sin(t*.73)-SYS.filter(s=>!s.on).length*.035;SP.m+=clamp(want-SP.m,-.2,.2)*dt;SP.am+=clamp(SP.m*.97-SP.am,-.3,.3)*dt*2;SP.cool+=((S.T-.45)*1.4+.55-SP.cool)*dt;SP.field+=((S.T*.8+.36)-SP.field)*dt}
+ for(const k of['m','am','field','cool']){SP[k]=clamp(SP[k]);S[k]=lerp(S[k],SP[k],1-Math.exp(-dt*3))}
+ const mn=Math.min(S.m,S.am),mx=Math.max(S.m,S.am,.001),bal=mn/mx;S.r=clamp(S.am/Math.max(.02,S.m),0,2);
+ const P=S.online*Math.pow(mn,1.25)*(.55+.45*bal)*1.12*(S.breach>=0?1.2:1);S.P=lerp(S.P,P,1-Math.exp(-dt*2.2));
+ const heat=S.P*1.15+(mx-mn)*1.7*S.online,loss=(.22+S.cool*1.15)*S.T;S.T=clamp(S.T+(heat*.72-loss)*dt*.55,.02,1.5);
+ const press=S.T*S.T*1.05,hold=.18+S.field*.95,dI=press<hold?.09*(1-S.I):-(press-hold)*.22;S.I=clamp(S.I+dI*dt);if(!S.online)S.I=lerp(S.I,1,dt*.2);
+ S.ph+=dt*(.35+S.P*2.4);
+ if(S.online&&S.I<.32&&S.breach<0){S.breach=14;lg('Containment failing',1)}
+ if(S.breach>=0){if(S.I>.45){S.breach=-1;lg('Containment recovered')}else{S.breach-=dt;if(t-lastA>1.2){lastA=t;FX.sound.alarm()}if(S.breach<=0){S.breach=-1;S.online=0;S.flash=1;SP.m=SP.am=0;lg('Containment lost, core ejected',1);FX.sound.boom();S.restart=8}}}
+ if(S.restart>0&&(S.restart-=dt)<=0){S.restart=0;S.online=1;S.T=.2;S.I=Math.max(S.I,.8);SP.m=.3;SP.am=.29;setAuto(true);lg('Core seated, restarting');FX.sound.sweep()}
+ S.flash=Math.max(0,S.flash-dt*.8);const h=S.T>LIM;if(h!==wasHot){wasHot=h;lg(h?'Plasma above rated heat':'Plasma heat nominal',h)}
+ const tw=SYS.reduce((a,s)=>a+(s.on?s.w:0),0)||1;for(const s of SYS)s.v=lerp(s.v,s.on?S.P*s.w/tw:0,1-Math.exp(-dt*3))}
+const record=()=>{const n=()=>FX.gauss()*.006*(1+S.T*2);hist.p.push(S.P+n());hist.t.push(S.T+n());hist.i.push(S.I+n()*.5);trail.push([S.r,S.T]);if(trail.length>180)trail.shift()};
+let ptT=0;FX.loop((dt,t)=>{step(dt,t);document.body.classList.toggle('crit',S.breach>=0);
+ ptT+=dt;if(ptT>.05){ptT=0;record();
+  for(const f of FAD){f[3].style.height=S[f[0]]*100+'%';set(f[4],Math.round(S[f[0]]*100));f[5].setAttribute('aria-valuenow',Math.round(S[f[0]]*100))}
+  set('pw',FX.fmt(S.P*4860));set('warp',`terawatts, enough to hold warp ${Math.min(9.99,Math.pow(S.P*1450,.3)).toFixed(1)}`);
+  const m=document.getElementById('msg');set(m,S.breach>=0?`Breach in ${S.breach.toFixed(1)} s. Scram or eject.`:!S.online?`Core offline. Replacement in ${Math.ceil(S.restart)} s`:S.T>LIM?'Running hot. Add coolant or field.':S.I<.8?`Containment at ${Math.round(S.I*100)}%`:'Reaction stable');m.style.color=S.breach>=0||S.T>LIM?HOT:S.online?'#9cc8ff':DIM}
+ drawCol(t);drawFlow(t);drawStrips();drawPhase()});
+
+/* the column itself is a fragment shader fed by the plant state */
+const C=FX.canvas('#col',{gl:true,dpr:1.4}),gl=C.gl;let pr,onl=1;
+if(gl)pr=FX.program(gl,FX.QUAD,`in vec2 v;out vec4 o;uniform vec2 R;uniform float t,ph,m,am,T,I,P,fl,on,field;
+float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+float ln(float d,float w){return smoothstep(w+1.5/R.y,w,abs(d));}
+void main(){vec2 u=(gl_FragCoord.xy-.5*R)/R.y;vec3 c=vec3(0);float ay=abs(u.y);
+ vec3 blue=vec3(.18,.5,1.),pink=vec3(1.,.25,.66),hot=vec3(1.,.32,.12);float heat=smoothstep(.62,1.05,T);
+ float up=step(0.,u.y),fr=mix(am,m,up);vec3 base=mix(mix(pink,blue,up),hot,heat*.75);
+ float core=smoothstep(.17,.0,ay);base=mix(base,mix(vec3(.75,.85,1.),vec3(1.,.8,.55),heat),core*.7);
+ float wob=(1.-I)*.05*sin(u.y*24.+t*9.);float x=u.x+wob,ax=abs(x);
+ float w=.052+.03*exp(-ay*ay*60.)*(.6+P);
+ float yy=ay+ph*.22,a1=x/w;
+ float tur=fbm(vec2(a1*1.6+sin(yy*19.)*.5,yy*11.))*fbm(vec2(a1*3.1,yy*23.+t*.4));
+ float body=exp(-a1*a1*1.6),strands=0.;for(int k=0;k<4;k++){float f=float(k);float s=sin(yy*(21.+f*3.)+f*1.7+f*t*.2)*w*.72;strands+=.0016/(abs(x-s)+.0016);}
+ c+=base*(body*tur*3.4+strands*.5*body)*(.05+fr*1.45);c+=base*exp(-ax*9.)*.22*(.1+P*1.4);
+ float seg=fract(yy*6.);c+=base*body*smoothstep(.25,0.,abs(seg-.5))*fr*.8;
+ float r=length(vec2(x,u.y)),ang=atan(u.y,x);float oc=cos(floor(.5+ang/.7854)*.7854-ang)*r;
+ float ring=ln(oc-.142,.0022)+ln(oc-.158,.0008)*.8;c+=ring*1.1*mix(blue*1.4,hot,heat);
+ float fac=0.;for(int k=0;k<6;k++){float q=float(k)*1.0472+ph*.12;fac+=ln(dot(vec2(x,u.y),vec2(cos(q),sin(q)))-.052,.0007)*step(r,.105);}c+=fac*vec3(.8,.9,1.)*.5;
+ float burst=exp(-r*r*(95.-P*42.))*(1.2+.35*sin(ph*9.));c+=mix(vec3(.72,.85,1.),vec3(1.,.72,.42),heat)*burst*P*2.6;
+ float rays=pow(max(0.,sin(ang*9.+fbm(vec2(ang*3.,ph))*7.)),6.)*exp(-r*11.);c+=base*rays*P*1.7;
+ float rib=abs(fract(u.y*15.+.5)-.5)/15.,shell=.092+.004*sin(t*3.+u.y*20.)*(1.-I),lit=.35+.65*smoothstep(.35,0.,abs(fract(ay*2.6+ph*.55)-.5));
+ if(oc>.17){float bar=smoothstep(.0085,.0072,rib)*smoothstep(shell-.03,shell-.029,ax)*smoothstep(shell+.052,shell+.051,ax);c=mix(c,mix(blue*.7,hot*.9,heat)*lit*(1.15-.7*smoothstep(shell-.03,shell+.05,ax))*(.35+field),bar*.93);
+  c+=ln(ax-shell+.03,.0009)*blue*1.2;c+=ln(ax-shell-.055,.0008)*blue*.6;}
+ for(int k=0;k<3;k++){float X=.2+float(k)*.045;c+=ln(abs(u.x)-X,.0007)*blue*.4;float pk=fract(u.y*2.+ph*(.4+float(k)*.2)*(up>.5?-1.:1.)+float(k)*.3);c+=smoothstep(.0035,.0,abs(abs(u.x)-X))*smoothstep(.93,1.,pk)*blue*4.8*P;}
+ c+=ln(u.y,.0008)*step(.16,ax)*blue*.8;c+=smoothstep(.003,0.,ay)*step(.16,ax)*smoothstep(.85,1.,fract(ax*3.-ph*.9))*vec3(.8,.9,1.)*P*2.;
+ float arc=.0012/(abs(ax-.085-.05*fbm(vec2(u.y*9.,t*6.)))+.0012)*step(.62,n(vec2(floor(t*3.),floor(u.y*6.))))*(1.-I);c+=hot*arc*1.5;
+ c*=mix(.08,1.,on);c+=vec3(.0,.012,.04);c+=fl*fl*vec3(1.,.9,.8)*1.6;c*=1.-.35*smoothstep(.3,.75,length(u*vec2(1.2,.8)));
+ c=1.-exp(-c*1.35);o=vec4(pow(c,vec3(.92)),1);}`);else FX.$('#col').append('This station needs WebGL 2.');
+function drawCol(t){if(!gl)return;gl.viewport(0,0,C.c.width,C.c.height);pr.use();onl=lerp(onl,S.online,.05);pr.f('R',C.c.width,C.c.height);const u={t,ph:S.ph,m:S.m*onl,am:S.am*onl,T:S.T,I:S.I,P:S.P,fl:S.flash,on:onl,field:S.field};for(const k in u)pr.f(k,u[k]);gl.drawArrays(gl.TRIANGLES,0,3)}
+
+const F=FX.canvas('#flow');function cut(s){s.on=!s.on;lg(`${s.n} ${s.on?'restored':'isolated'}`);FX.sound.tick()}FX.drag('#flow',{down(x,y){cut(SYS.reduce((a,b)=>Math.abs(b.y-y)<Math.abs(a.y-y)?b:a))}});
+function drawFlow(t){const g=F.g,w=F.w,h=F.h;F.clear();const rh=h/SYS.length,x1=w*.5,tot=S.P,H=h*.62*clamp(tot,.03,1.1),y0=h/2-H/2,col=S.T>LIM?HOT:BLUE;let acc=0;
+ SYS.forEach((s,i)=>{const y=rh*(i+.5);s.y=y;const th=H*s.v/Math.max(tot,.001),a=y0+acc+th/2;acc+=th;
+  if(s.v>.001){g.beginPath();g.moveTo(0,a);g.bezierCurveTo(w*.24,a,w*.26,y,x1,y);const G=g.createLinearGradient(0,0,x1,0);G.addColorStop(0,rgba(col,.6));G.addColorStop(1,rgba(VIO,.35));g.strokeStyle=G;g.lineWidth=Math.max(1,th-1);g.stroke();
+   for(let k=0;k<3;k++){const u=(t*(.25+S.P*.5)+k/3+i*.13)%1,q=1-u,bx=3*q*q*u*w*.24+3*q*u*u*w*.26+u**3*x1,by=(q**3+3*q*q*u)*a+(3*q*u*u+u**3)*y;g.fillStyle='#fff';g.fillRect(bx-3,by-1,7,2)}}
+  g.fillStyle=s.on?WH:HOT;g.fillRect(x1,y-rh*.32,2,rh*.64);text(g,s.n,x1+12,y-1,{size:14,weight:600,color:s.on?WH:'#6b7aa3'});text(g,s.on?FX.fmt(s.v*4860)+' TW':'Isolated',x1+12,y+14,{size:12.5,color:s.on?DIM:HOT});
+  const bx=x1+w*.27,bw=w-bx-2,seg=16;for(let k=0;k<seg;k++){g.fillStyle=k/seg<s.v/.42?(k>12?HOT:BLUE):'rgba(76,157,255,.13)';g.fillRect(bx+bw*k/seg,y-5,bw/seg-2,10)}})}
+const Q=FX.canvas('#strips');function drawStrips(){const g=Q.g,w=Q.w,h=Q.h;Q.clear();const rows=[['Output',hist.p,0,1.1,BLUE,v=>FX.fmt(v*4860)+' TW'],['Plasma',hist.t,0,1.3,S.T>LIM?HOT:'#ffb37a',v=>(v*2.4).toFixed(2)+' MK'],['Containment',hist.i,0,1.05,VIO,v=>Math.round(clamp(v)*100)+'%']],rh=h/3;rows.forEach(([n,s,a,b,c,f],i)=>{const y=rh*i;text(g,n,0,y+14,{size:12.5,color:DIM});text(g,f(s.last),0,y+31,{size:16,weight:600,color:c});g.fillStyle='#16264d';g.fillRect(104,y+rh-1,w-104,1);s.draw(g,104,y+4,w-108,rh-8,{min:a,max:b,color:c,fill:.2})})}
+const PH=FX.canvas('#phase'),bg=document.createElement('canvas');{const nx=48,ny=30,b=bg.getContext('2d');bg.width=nx;bg.height=ny;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const d=Math.hypot((.5+i/nx-.97)*2.4,((1-j/ny)*1.3-.5)*1.25);b.fillStyle=d<.36?`rgba(76,157,255,${.55-d})`:d<.62?`rgba(177,140,255,${.4-d*.5})`:`rgba(255,90,60,${Math.min(.3,(d-.62)*.45)})`;b.fillRect(i,j,1,1)}}
+function drawPhase(){const g=PH.g,w=PH.w,h=PH.h;PH.clear();const X=r=>w*clamp(r-.5),Y=T=>h-h*clamp(T/1.3);g.imageSmoothingEnabled=false;g.drawImage(bg,0,0,w,h);g.strokeStyle='#16264d';g.strokeRect(.5,.5,w-1,h-1);if(trail.length>2)glow(g,WH,1.2,c=>trail.forEach((p,i)=>i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1]))));g.strokeStyle='#fff';g.strokeRect(X(S.r)-6,Y(S.T)-6,12,12);text(g,'mix ratio',w-6,h-7,{size:11.5,color:DIM,align:'right'});text(g,'heat',6,14,{size:11.5,color:DIM})}
+lg('Dilithium aligned');lg('Regulator engaged');for(let i=0;i<500;i++){step(.03,i*.03);if(i%2)record()}
+FX.mount({id:'core',hint:'Drag the injector columns. Keep matter and antimatter matched, or do not.',about:'A small set of coupled equations drives everything here. Power depends on the smaller of the two injector flows. Mismatch becomes waste heat. Heat squares into pressure on the containment field, and once the field falls behind, integrity bleeds away.',tries:['Press Overdrive and try to hold it by feathering coolant and field.','Pull antimatter well below matter and watch the stability map drift.','Cut the warp field and see its share flow to everything else.','Let it breach. A new core arrives in eight seconds.'],credit:'The plant model is invented, but it is a real dynamic system: nothing on this screen is scripted.'});
+let ai=0;FX.auto(()=>{const k=ai++%5;if(!S.online)return;if(k===0)over();else if(k===1){SP.cool=1;SP.field=1;SP.m=SP.am=.6}else if(k===2){setAuto(true);cut(SYS[Math.random()*8|0])}else if(k===3)SYS.forEach(s=>s.on=true);else setAuto(true)},8);
+</script></body></html>
