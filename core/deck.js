@@ -39,7 +39,10 @@ const V={K,
  /* a Strip that samples itself */
  rec(f,{n=150,hz=14}={}){const s=new Strip(n);let lead=2;s.m=0;/* the first samples are taken before the station has settled, so they are left out; m counts the real ones */loop(()=>{const v=f();if(!Number.isFinite(v)||lead-->0)return;if(!s.m)s.b.fill(v);s.push(v);s.m++},1/hz);return s},
  peaks(n,fall=.45){const v=new Float32Array(n);return{v,up(a,dt){for(let i=0;i<n;i++)v[i]=Math.max(a[i],v[i]-fall*dt)}}},
- pct:v=>Math.round(clamp(v,-9,9)*100)+'%'};
+ pct:v=>Math.round(clamp(v,-9,9)*100)+'%',
+ /* for cells that are touched: a fraction along a length, a row or column out of n, an angle within half a turn, and the number under the pointer in a hex view */
+ u:(x,w)=>clamp(x/w),at:(y,h,n)=>clamp(Math.floor(y/h*n),0,n-1),wrap:a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI,
+ hexAt(w,h,a,x,y,size=10){const cw=size*1.62,ad=size*2.9,nc=Math.max(4,Math.floor((w-ad)/cw/4)*4),nr=Math.max(1,Math.floor(h/(size*1.32)));return clamp((clamp(Math.floor(y/(size*1.32)),0,nr-1)*nc+clamp(Math.floor((x-ad)/cw),0,nc-1))>>2,0,a.length-1)}};
 /* small pixel images: a still field, or one that scrolls a row at a time */
 class Img{constructor(nx,ny){this.nx=nx;this.ny=ny;this.c=el('canvas',{width:nx,height:ny});this.g=this.c.getContext('2d');this.d=this.g.createImageData(nx,ny)}
  px(k,c,a=255){const d=this.d.data;k*=4;d[k]=c[0];d[k+1]=c[1];d[k+2]=c[2];d[k+3]=a}
@@ -61,12 +64,17 @@ const FRAME={
  rule(g,x,y,w,h,on){g.fillStyle=on?K.ink:K.line;g.fillRect(x,y,w,1);g.fillStyle=on?K.ink:K.a;g.fillRect(x,y,Math.min(26,w*.3),2);g.fillStyle=rgba(K.dim,.5);for(let i=1;i<=4;i++)g.fillRect(x+w-i*5,y,1,4)},
  side(g,x,y,w,h,on){g.fillStyle=rgba(K.a,.03);g.fillRect(x,y,w,h);g.fillStyle=on?K.ink:rgba(K.a,.7);g.fillRect(x,y,2,h);g.fillStyle=K.line;g.fillRect(x,y+h-1,w,1)},
  hair(g,x,y,w,h,on){g.strokeStyle=on?K.ink:K.line;g.lineWidth=1;g.strokeRect(x+.5,y+.5,w-1,h-1)}};
-const HD=18,decks=[];let zoomed=null;
-function paint(g,c,x,y,w,h,t,D,on){g.wd=D.stretch;/* part of the font string, because setting a canvas font resets its width */FRAME[D.frame](g,x,y,w,h,on);const p=7;let top=4;if(c.t){top=HD+3;let s=11.5;const v=c.v?String(c.v()):'';g.font=`600 ${D.stretch||''} ${s}px ${getComputedFont()}`;const tw=g.measureText(c.t).width,vw=v?g.measureText(v).width+7:0,k=(w-p*2)/(tw+vw);/* narrow cells: shrink a little to keep the value, and drop it only when that is not enough */c.tight=v&&k<.78;s*=clamp(c.tight?(w-p*2)/tw:k,.78,1);text(g,c.t,x+p,y+13,{size:s,weight:600,color:on?K.ink:K.a});if(v){if(!c.tight)text(g,v,x+w-p,y+13,{size:s,weight:600,color:K.ink,align:'right'})}}
- const W=w-p*2,H=h-top-p;if(W<8||H<8)return;g.save();g.beginPath();g.rect(x+1,y+top-2,w-2,h-top);g.clip();g.translate(x+p,y+top);try{c.d(g,W,H,t)}catch(e){if(!c.err){c.err=e;console.error(`cell "${c.t}"`,e)}}g.restore()}
+const HD=18,decks=[],PAD=7,topOf=c=>c.t?HD+3:4,CUR={x:'ew-resize',y:'ns-resize',xy:'crosshair'};
+/* a thin slider on the edge of a cell, for settings its own drawing does not show */
+const grip=(g,w,h,u,v)=>{const p=clamp(u);g.fillStyle=rgba(K.a,.3);v?g.fillRect(w+3,0,1,h):g.fillRect(0,h+3,w,1);g.fillStyle=K.ink;v?g.fillRect(w+1,(h-7)*(1-p),5,7):g.fillRect((w-7)*p,h+1,7,5)};
+function paint(g,c,x,y,w,h,t,D,on,ping,tell){g.wd=D.stretch;/* part of the font string, because setting a canvas font resets its width */FRAME[D.frame](g,x,y,w,h,on);const p=PAD,top=topOf(c);if(c.t){let s=11.5;const v=c.v&&!tell?String(c.v()):'',T=tell||c.t;g.font=`600 ${D.stretch||''} ${s}px ${getComputedFont()}`;const tw=g.measureText(T).width,vw=v?g.measureText(v).width+7:0,k=(w-p*2)/(tw+vw);/* narrow cells: shrink a little to keep the value, and drop it only when that is not enough */c.tight=v&&k<.78;s*=clamp(c.tight?(w-p*2)/tw:k,.78,1);text(g,T,x+p,y+13,{size:s,weight:600,color:on||tell?K.ink:K.a});if(v){if(!c.tight)text(g,v,x+w-p,y+13,{size:s,weight:600,color:K.ink,align:'right'})}}
+ const W=w-p*2,H=h-top-p;if(W<8||H<8)return;g.save();g.beginPath();g.rect(x+1,y+top-2,w-2,h-top);g.clip();g.translate(x+p,y+top);try{c.d(g,W,H,t);if(c.gx)grip(g,W,H,c.gx());if(c.gy)grip(g,W,H,c.gy(),1)}catch(e){if(!c.err){c.err=e;console.error(`cell "${c.t}"`,e)}}
+ if(ping){/* a hairline while something is held, and a bracket that opens out on release */if(ping.ax){g.fillStyle=rgba(K.ink,.35);if(ping.ax!=='y')g.fillRect(ping.x-.5,0,1,H);if(ping.ax!=='x')g.fillRect(0,ping.y-.5,W,1)}const q=1-ping.t,s=5+q*q*16;g.strokeStyle=rgba(K.ink,ping.t);g.lineWidth=1.2;g.beginPath();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){g.moveTo(ping.x+a*s,ping.y+b*(s-4));g.lineTo(ping.x+a*s,ping.y+b*s);g.lineTo(ping.x+a*(s-4),ping.y+b*s)}g.stroke()}g.restore()}
 let cf;const getComputedFont=()=>cf||(cf=getComputedStyle(document.body).fontFamily);
 
-/* cells: {t title, v value(), at:[col,row,colspan,rowspan], d draw(g,w,h,t), s step(dt,t), n draw every nth frame} */
+/* cells: {t title, v value(), at:[col,row,colspan,rowspan], d draw(g,w,h,t), s step(dt,t), n draw every nth frame,
+   p press(x,y,w,h,phase,moved) in the same coordinates as d, phase 0 down, 1 move, 2 up; ax 'x'|'y'|'xy' for a drag, nothing for a tap;
+   h what that does, in a few words; gx, gy the setting as 0..1 when the drawing does not already show it} */
 function deck(sel,opt,cells){const box=typeof sel==='string'?$(sel):sel,D={cols:[1],rows:[1],gap:6,pad:6,frame:'corner',mh:132,...opt};box.classList.add('cv','dk');let R=[],fr=0,vis=true,hot=-1,ph=0;const narrow=()=>FX.phone;
  const tracks=(W,T,o)=>{const s=T.reduce((a,b)=>a+b,0),u=(W-D.gap*(T.length-1))/s,P=[];let x=o;for(const q of T){P.push([x,q*u]);x+=q*u+D.gap}return P};
  /* phone: pack the cells into full-width rows, keeping roughly the proportions they have on a large screen */
@@ -75,14 +83,18 @@ function deck(sel,opt,cells){const box=typeof sel==='string'?$(sel):sel,D={cols:
   cells.forEach((c,i)=>{const left=S.slice(i).reduce((q,v)=>q+v,0);if(row.length&&(sum+S[i]>want*1.12||(sum>want*.72&&left>=want*.7&&left<=want*1.1)))flush();row.push(i);sum+=S[i]});flush();ph=y-D.gap+P;if(box.style.height!==ph+'px')box.style.height=ph+'px'};mob();
  const C=canvas(box,{dpr:2}),lay=()=>{const P=D.pad;if(narrow())mob();else{const X=tracks(C.w-P*2,D.cols,P),Y=tracks(C.h-P*2,D.rows,P);R=cells.map(({at:[a,b,c=1,d=1]})=>{const x=X[a][0],y=Y[b][0],r=X[a+c-1],q=Y[b+d-1];return[x,y,r[0]+r[1]-x,q[0]+q[1]-y].map(Math.round)})}C.dirty=true};C.onsize=lay;lay();
  new IntersectionObserver(e=>{vis=e[e.length-1].isIntersecting;C.dirty=true}).observe(box);
- C.c.setAttribute('role','img');C.c.setAttribute('aria-label','Live readouts: '+cells.map(c=>c.t).filter(Boolean).join(', '));
+ C.c.setAttribute('role','group');C.c.setAttribute('aria-label','Live instruments. '+cells.map(c=>c.t+(c.h?': '+c.h:'')).join('. '));
  const hit=e=>{const x=e.offsetX,y=e.offsetY;return R.findIndex(r=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3])};
- C.c.addEventListener('pointermove',e=>{const i=hit(e);if(i!==hot){hot=i;C.dirty=true;C.c.style.cursor=i<0?'':'zoom-in'}});C.c.addEventListener('pointerleave',()=>{hot=-1;C.dirty=true});C.c.addEventListener('click',e=>{const i=hit(e);if(i>=0)enlarge(cells[i],R[i],D)});
- loop((dt,t)=>{fr++;for(const c of cells)c.s&&c.s(dt,t);if(!vis)return;const all=C.dirty;if(all){C.clear();C.dirty=false;}cells.forEach((c,i)=>{if(!all&&(fr+i)%(c.n||2))return;const[x,y,w,h]=R[i];if(w<10||h<10)return;if(D.back){C.g.clearRect(x,y,w,h);C.g.fillStyle=rgba(K.bg,D.back);C.g.fillRect(x,y,w,h)}else C.g.clearRect(x,y,w,h);paint(C.g,c,x,y,w,h,t,D,i===hot)})});
+ /* touching a cell works its instrument. A finger can still scroll the page: it takes hold on a tap, a sideways drag, or a short press */
+ let grab=-1,pid=-1,wait=null,ping=null,far=false,x0=0,y0=0,tell=-1,tellT=0;const told=new Set(),note=i=>{const n=$('#rail .hint');if(!n)return;if(n.base===undefined)n.base=n.textContent;const c=cells[i];n.textContent=c&&c.h?`${c.t}: ${c.h}`:n.base};
+ const send=(i,k,e)=>{const c=cells[i],r=R[i],b=C.c.getBoundingClientRect(),x=e.clientX-b.left-r[0]-PAD,y=e.clientY-b.top-r[1]-topOf(c),w=r[2]-PAD*2,h=r[3]-topOf(c)-PAD;if(Math.hypot(e.clientX-x0,e.clientY-y0)>5)far=true;if(k<2)ping={i,x:clamp(x,0,w),y:clamp(y,0,h),t:1};try{c.p(x,y,w,h,k,far)}catch(q){if(!c.perr){c.perr=q;console.error(`cell "${c.t}"`,q)}}};
+ const take=(i,e)=>{grab=i;pid=e.pointerId;far=false;x0=e.clientX;y0=e.clientY;try{C.c.setPointerCapture(e.pointerId)}catch(q){}if(FX.phone&&!told.has(i)&&cells[i].h){told.add(i);tell=i;tellT=1.7}FX.sound.tick();send(i,0,e)},drop=()=>{if(wait)clearTimeout(wait.q);wait=null};
+ C.c.addEventListener('pointerdown',e=>{if(e.button>0||grab>=0||wait)return;const i=hit(e);if(i<0||!cells[i].p)return;e.stopPropagation();if(e.pointerType==='touch')wait={i,e,q:setTimeout(()=>{const w=wait;wait=null;w&&take(w.i,w.e)},170)};else take(i,e)});
+ C.c.addEventListener('pointermove',e=>{if(grab>=0){if(e.pointerId===pid)send(grab,1,e);return}if(wait){if(e.pointerId!==wait.e.pointerId)return;const dx=Math.abs(e.clientX-wait.e.clientX),dy=Math.abs(e.clientY-wait.e.clientY);if(dx>7&&dx>dy){const w=wait;drop();take(w.i,w.e);send(grab,1,e)}else if(dy>9)drop();return}if(e.pointerType==='touch')return;const i=hit(e);if(i!==hot){hot=i;C.dirty=true;const c=cells[i];C.c.style.cursor=c&&c.p?CUR[c.ax]||'pointer':'';note(i)}});
+ C.c.addEventListener('pointerup',e=>{if(wait&&e.pointerId===wait.e.pointerId){const w=wait;drop();take(w.i,w.e)}if(grab>=0&&e.pointerId===pid){const i=grab;send(i,2,e);grab=-1}});C.c.addEventListener('pointercancel',e=>{drop();if(grab>=0&&e.pointerId===pid){const i=grab;send(i,2,e);grab=-1}});
+ C.c.addEventListener('pointerleave',()=>{if(grab<0){hot=-1;C.dirty=true;note(-1)}});C.c.addEventListener('touchmove',e=>{if(grab>=0&&e.cancelable)e.preventDefault()},{passive:false});C.c.addEventListener('contextmenu',e=>{if(FX.phone)e.preventDefault()});
+ loop((dt,t)=>{fr++;for(const c of cells)c.s&&c.s(dt,t);if(ping&&grab<0&&(ping.t-=dt*2.6)<=0){ping=null;C.dirty=true}if(tell>=0&&(tellT-=dt)<=0){tell=-1;C.dirty=true}if(!vis)return;const all=C.dirty;if(all){C.clear();C.dirty=false;}cells.forEach((c,i)=>{const live=i===grab||(ping&&ping.i===i);if(!all&&!live&&(fr+i)%(c.n||2))return;const[x,y,w,h]=R[i];if(w<10||h<10)return;if(D.back){C.g.clearRect(x,y,w,h);C.g.fillStyle=rgba(K.bg,D.back);C.g.fillRect(x,y,w,h)}else C.g.clearRect(x,y,w,h);paint(C.g,c,x,y,w,h,t,D,i===hot||i===grab,ping&&ping.i===i?(ping.ax=i===grab&&cells[i].ax,ping):null,i===tell?c.h:'')})});
  const o={cells,C,D,get R(){return R}};decks.push(o);return o}
 
-/* click a cell to see it large; it keeps running */
-function enlarge(c,r,D){if(zoomed)zoomed();const k=Math.min(innerWidth*(FX.phone?.94:.8)/r[2],innerHeight*.76/r[3],5),b=el('div',{class:'cv zcell',style:`width:${r[2]*k}px;height:${r[3]*k}px`}),m=el('div',{class:'zoom',role:'dialog','aria-label':c.t||'Cell'},b);document.body.append(m);const C=canvas(b,{dpr:2});let live=true;const key=e=>{if(e.key==='Escape')zoomed&&zoomed()};zoomed=()=>{live=false;zoomed=null;m.remove();removeEventListener('keydown',key);removeEventListener('resize',zoomed)};m.addEventListener('click',()=>zoomed&&zoomed());addEventListener('keydown',key);FX.sound.tick();
- const f=n=>{if(!live)return;C.clear();C.g.save();C.g.scale(k,k);paint(C.g,c,0,0,r[2],r[3],n/1000,D,false);C.g.restore();requestAnimationFrame(f)};requestAnimationFrame(f)}
 Object.assign(FX,{V,deck,decks});
 })();

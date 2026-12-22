@@ -23,7 +23,7 @@ Live at https://kyleinspires.github.io/futureui
 
 `F` full screen, `←` `→` change station, `M` sound, `A` autopilot, `H` index, `?` guide.
 
-Click or tap any small panel to enlarge it while it keeps running. Click again or press Escape to put it back.
+Every small panel is a control. Point at one and the bar at the bottom says what it does, then click it or drag inside it: drag Mars round its orbit, turn a heart by hand, close a road, squeeze a particle. On a phone, tap it, drag sideways, or press for a moment and then drag any way. A quick swipe still scrolls the page.
 
 Leave a station alone for twelve seconds and the autopilot takes over, which makes any of them suitable for a wall display. Add `?embed=1` to a station's address to hide the navigation bar.
 
@@ -47,11 +47,12 @@ There is no build step and there are no dependencies. Open `index.html`, or serv
 
 ```js
 FX.deck('#panel',{frame:'corner',cols:[1,1],rows:[1,2]},[
-  {t:'Speed',v:()=>ship.speed.toFixed(1),at:[0,0],d(g,w,h){FX.V.line(g,0,0,w,h,history)}},
+  {t:'Speed',v:()=>ship.speed.toFixed(1),at:[0,0],d(g,w,h){FX.V.line(g,0,0,w,h,history)},
+   ax:'y',h:'drag to set the throttle',p(x,y,w,h){ship.throttle=1-FX.V.u(y,h)},gy:()=>ship.throttle},
 ]);
 ```
 
-`t` is the title, `v` the value beside it, `at` is `[column, row, column span, row span]`, and `d` draws the cell. Add `n` to redraw only every nth frame. `FX.V` holds the drawing parts: bars, gauges, dials, tapes, strips, scrolling images and polar plots. Each cell should read the station's own state, never invented numbers.
+`t` is the title, `v` the value beside it, `at` is `[column, row, column span, row span]`, and `d` draws the cell. `p` runs when the cell is pressed, dragged and released, with the same coordinates as `d`, then a phase (0 down, 1 move, 2 up) and whether the pointer has travelled. `ax` is `'x'`, `'y'` or `'xy'` for a drag and is left out for a click, `h` says what it does, and `gx` or `gy` draw a small slider when the drawing itself does not show the setting. Give every cell something real to change. Add `n` to redraw only every nth frame. `FX.V` holds the drawing parts: bars, gauges, dials, tapes, strips, scrolling images and polar plots. Each cell should read the station's own state, never invented numbers.
 
 The phone layout is set up in `FX.mount`, where `m` lists the main view and the tabs:
 
