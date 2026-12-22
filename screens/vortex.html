@@ -13,8 +13,6 @@ main{display:grid;grid-template:minmax(0,1fr) 168px 138px/clamp(230px,16.5vw,316
 /* phone */
 .phone #ttl{left:12px;top:10px}.phone #ttl b{font-size:30px}.phone #ttl span{font-size:14.5px}
 .phone #ly{display:grid;grid-template-columns:repeat(3,1fr);padding:10px 10px 0!important}.phone #ctl{padding:12px!important}.phone #dkR{flex:none;margin:0 -8px}.phone #zon{height:270px!important}.phone #hov{height:150px!important}
-/* panes */
-.desk main{gap:8px;padding:8px}.desk #dkR{margin:0 -10px}
 </style></head><body>
 <main>
  <div class="cv" id="map"><div id="ttl"><b></b><span></span></div><div id="ly"></div></div>
@@ -22,8 +20,7 @@ main{display:grid;grid-template:minmax(0,1fr) 168px 138px/clamp(230px,16.5vw,316
  <div class="cv" id="zon"></div><div class="cv" id="hov"></div>
  <div id="ctl"><div><label for="rot"><span>Length of day</span><b id="rv"></b></label><input type="range" id="rot" min="0" max="1" step=".01" value=".5"></div><div><label for="jet"><span>Pole to equator heating</span><b id="jv"></b></label><input type="range" id="jet" min=".3" max="1.7" step=".01" value="1"></div><div id="dkR"></div></div>
 </main>
-<script src="../assets/data/earth.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../assets/data/earth.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,glow,text,rgba,set,V:Vz}=FX,OR='#ff9a3d',WH='#fff3e6',DIM='#a893ae',CO='#74e4ff';
 /* barotropic vorticity equation on a rotating channel: D(q+f)/Dt = forcing − drag, q = ∇²ψ − ψ/L² */
 const NX=256,NY=128,N=NX*NY,LAT=j=>85-170*(j+.5)/NY,Z=new Float32Array(N),Z2=new Float32Array(N),T=new Float32Array(N),T2=new Float32Array(N),PS=new Float32Array(N),U=new Float32Array(N),V=new Float32Array(N),re=new Float64Array(N),im=new Float64Array(N);
@@ -103,8 +100,7 @@ FX.deck('#dkB',{...zk,cols:[1.2,1.8,1.2,1.05,1.15],rows:[1]},[
 FX.deck('#dkR',{...zk,cols:[1],rows:[1,1],pad:4},[
 {t:'Turn of the planet',wide:true,v:()=>{const d=24*.27/F0;return d.toFixed(1)+' h'},at:[0,0],n:1,s(dt){this.a=(this.a||0)+dt*F0*1.6},d(g,w,h){const R=Math.min(w*.3,h/2-2),x=R+4,y=h/2;g.save();g.beginPath();g.arc(x,y,R,0,TAU);g.clip();g.fillStyle='#1a0d2a';g.fillRect(0,0,w,h);g.strokeStyle='rgba(255,154,61,.55)';g.lineWidth=1;for(let k=0;k<9;k++){const a=((this.a||0)+k*Math.PI/9)%Math.PI,c=Math.cos(a);g.beginPath();g.ellipse(x,y,Math.abs(c)*R,R,0,c>0?-Math.PI/2:Math.PI/2,c>0?Math.PI/2:Math.PI*1.5);g.stroke()}for(const l of[-.6,-.3,0,.3,.6]){g.beginPath();g.moveTo(x-R,y+l*R);g.lineTo(x+R,y+l*R);g.stroke()}g.restore();Vz.arc(g,x,y,R,0,TAU,OR,1.3);const X=x+R+12;Vz.rows(g,w-X,h,[['Equator',Math.round(40075/(24*.27/F0))+' km/h'],['Heating',Math.round(JET*100)+'%'],['Steps',FX.fmt(time/1.15)]],{x:X,max:13})}},
 {t:'Hemispheres',wide:true,v:()=>'mean wind',at:[0,1],d(g,w,h){let a=0,b=0,c=0;for(let j=0;j<NY;j++){const v=Math.abs(zs[j]);if(j<48)a+=v;else if(j<80)b+=v;else c+=v}Vz.hbars(g,w,h,[['North',a/48/.6,Math.round(a/48*KMH)],['Tropics',b/32/.6,Math.round(b/32*KMH),CO],['South',c/48/.6,Math.round(c/48*KMH),'#ff5a7a']],{lab:.28,val:.16})}}]);
-FX.mount({id:'vortex',z:{hero:'#map',left:'#dkL',right:'#ctl',with:'#zon',low:['#dkB','#hov'],over:'#ttl',c:['#b05cff','#74e4ff','#ff5a7a']},
-m:{hero:['#map'],size:'40%',tabs:[['Control','#ly','#ctl'],['Storms','#dkL'],['Waves','#dkB'],['Latitude','#zon','#hov']]},
+FX.mount({id:'vortex',m:{hero:['#map'],size:'40%',tabs:[['Control','#ly','#ctl'],['Storms','#dkL'],['Waves','#dkB'],['Latitude','#zon','#hov']]},
 hint:'Press and hold on the map to spin up a storm. Drag the dashed line to sample another latitude.',about:'This planet has Earth’s coastlines but its own weather. The screen solves the vorticity equation for a rotating shell of air, which is enough on its own to produce wandering jet streams, travelling waves and storms that merge or shear apart.',tries:['Hold the pointer near 20° north for two seconds, then let the storm go and follow it.','Shorten the day. The flow breaks into narrow bands, as on Jupiter.','Switch to Temperature to see cold air fold into warm.'],credit:'Coastlines: Natural Earth. The winds are simulated and are not a forecast.'});
 let ai=0;FX.auto(()=>{const k=ai++%6;if(k===0||k===3){const s=Math.random()<.5?1:-1,x=X(Math.random()*NX),y=Y(Yj(s*(18+Math.random()*22)));hold={x,y,t:0};setTimeout(()=>hold=null,1500)}else if(k===1)setL('heat');else if(k===2)setL('spin');else if(k===4)setL('wind');else sl=Yj([46,-48,30,-20][Math.random()*4|0])},9);
 </script></body></html>

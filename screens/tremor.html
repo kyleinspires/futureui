@@ -20,8 +20,6 @@ main{display:grid;grid-template:minmax(0,1fr) 186px 128px/minmax(0,1fr) clamp(22
 /* phone */
 .phone #ev{left:14px;top:14px;max-width:62%}.phone #mag{font-size:64px}.phone #plc{font-size:13px;margin-top:12px}.phone #meta{display:none}.phone #src{display:none}
 .phone #list{padding:12px!important}.phone #list button{min-height:38px;align-items:center;background:none}.phone #list button.on{background:var(--a)}.phone #inj{padding:4px 12px 10px!important}.phone #sec{height:430px!important}.phone #tl{height:130px!important}.phone #gr{height:140px!important}
-/* panes */
-.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <div class="cv" id="globe"><div id="ev"><div id="mag"></div><p id="plc"></p><p id="meta"></p></div><div id="src"><b></b><span></span></div>
@@ -29,8 +27,7 @@ main{display:grid;grid-template:minmax(0,1fr) 186px 128px/minmax(0,1fr) clamp(22
   <div id="inj"><label for="im"><span>Strike magnitude</span><b id="iv"></b></label><input type="range" id="im" min="4" max="9.2" step=".1" value="7.8"></div></div>
  <div id="dkM"></div><div class="cv" id="sec"></div><div id="dkB"></div><div class="cv" id="tl"></div><div class="cv" id="gr"></div>
 </main>
-<script src="../assets/data/earth.js"></script><script src="../assets/data/quakes.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../assets/data/earth.js"></script><script src="../assets/data/quakes.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,RAD,glow,text,rgba,set,V}=FX,HOT='#ff5226',EMB='#ff9a5c',WH='#fff0ea',DIM='#b38f84',ICE='#a9e6ff';
 const ll=(lon,lat,r=1)=>[r*Math.cos(lat*RAD)*Math.cos(lon*RAD),r*Math.cos(lat*RAD)*Math.sin(lon*RAD),r*Math.sin(lat*RAD)];
 /* real Global Seismographic Network stations */
@@ -121,8 +118,7 @@ FX.deck('#dkB',{...tk,cols:[1.7,1.35,1.5,.95,1.2,1.05],rows:[1]},[
 {t:'Day clock',v:()=>Q.length+' quakes',at:[3,0],n:3,d(g,w,h,t){const x=w/2,y=h/2,R=Math.min(w,h)/2-2;V.ticks(g,x,y,R,48,3,'rgba(255,120,80,.5)',-Math.PI/2,2);g.beginPath();for(const q of Q){const d=new Date(q.t),a=(d.getHours()+d.getMinutes()/60)/24*TAU-Math.PI/2,r0=R*.3,r=r0+R*.58*clamp(q.m/7);g.moveTo(x+Math.cos(a)*r0,y+Math.sin(a)*r0);g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.strokeStyle=EMB;g.lineWidth=1;g.stroke();const n=new Date,a=(n.getHours()+n.getMinutes()/60+n.getSeconds()/3600)/24*TAU-Math.PI/2,s=(n.getSeconds()+n.getMilliseconds()/1000)/60*TAU-Math.PI/2;g.strokeStyle='#fff';g.lineWidth=1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*R*.94,y+Math.sin(a)*R*.94);g.stroke();g.strokeStyle=HOT;g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(s)*R*.27,y+Math.sin(s)*R*.27);g.stroke()}},
 {t:'Energy released',v:()=>CUM.length?(CUM[CUM.length-1][1]/4.184e12).toFixed(1)+' kt':'',at:[4,0],n:4,d(g,w,h){if(!CUM.length)return;const m=CUM[CUM.length-1][1],b=h*.34,X=t=>w*(t-range[0])/(range[1]-range[0]);g.beginPath();let py=h-b-4;g.moveTo(0,py);for(const[t,c]of CUM){const y=(h-b-4)*(1-c/m);g.lineTo(X(t),py);g.lineTo(X(t),y);py=y}g.strokeStyle='#fff';g.lineWidth=1.2;g.stroke();V.bars(g,0,h-b,w,b,HRS,{max:Math.max(...HRS),gap:1.5,color:EMB});if(cur&&!cur.syn){g.fillStyle=HOT;g.fillRect(X(cur.t)-1,0,2,h)}}},
 {t:'By region',at:[5,0],n:10,d(g,w,h){const L=RGN.slice(0,Math.floor(h/14)),m=L.length?L[0][1]:1;V.hbars(g,w,h,L.map(([k,v])=>[k.slice(0,11),v/m,v]),{lab:.54,val:.14,seg:4})}}]);
-FX.mount({id:'tremor',z:{hero:'#globe',right:['#sec','#gr'],low:['#dkM','#dkB','#tl'],over:['#ev','#list','#src','#inj'],c:['#ffb35c','#ff2e4e']},
-m:{hero:['#globe'],size:'46%',tabs:[['Quakes','#list','#inj'],['Now','#dkM'],['Stations','#sec'],['Record','#dkB'],['Day','#tl','#gr']]},
+FX.mount({id:'tremor',m:{hero:['#globe'],size:'46%',tabs:[['Quakes','#list','#inj'],['Now','#dkM'],['Stations','#sec'],['Record','#dkB'],['Day','#tl','#gr']]},
 hint:'Click anywhere on the globe to strike it. Drag to turn, scroll to zoom.',about:'Every spike is a real earthquake from the past day, fetched from the US Geological Survey when this page opens. Pick one and its waves spread at real travel speeds, about sixty times faster than life. Eighteen real stations record them in turn. The waveforms are modelled, but the arrival times are right.',tries:['Set the magnitude to 9 and click the Pacific.','Watch the record section: the P, S and surface arrivals line up into three curves.','Find the shadow zone, where the core hides the P wave from distant stations.'],credit:'Earthquakes: USGS. Coastlines: Natural Earth. Plate boundaries: Bird 2003. Travel times: after IASP91.'});
 FX.auto(()=>{const T=strongest();fire(T[(T.indexOf(cur)+1)%T.length])},34);
 </script></body></html>

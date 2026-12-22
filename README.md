@@ -53,12 +53,10 @@ FX.deck('#panel',{frame:'corner',cols:[1,1],rows:[1,2]},[
 
 `t` is the title, `v` the value beside it, `at` is `[column, row, column span, row span]`, and `d` draws the cell. Add `n` to redraw only every nth frame. `FX.V` holds the drawing parts: bars, gauges, dials, tapes, strips, scrolling images and polar plots. Each cell should read the station's own state, never invented numbers.
 
-`core/depth.js` builds the layers: lights and a blurred reflection of the main view behind, panes of glass in the middle, and a glow in front. The lights follow the station's own recorded readings, and the panes shift with the pointer or the tilt of the phone. They hold still if the system asks for reduced motion.
-
-Both layers are set up in `FX.mount`: `z` names the panes (`hero`, `left`, `right`, `low`), and `m` lists the phone's main view and tabs:
+The phone layout is set up in `FX.mount`, where `m` lists the main view and the tabs:
 
 ```js
-FX.mount({id:'helm',z:{hero:'#sky',left:'#dkL'},m:{hero:['#sky'],size:'46%',tabs:[['Route','.pick'],['Ship','#dkL']]}});
+FX.mount({id:'helm',m:{hero:['#sky'],size:'46%',tabs:[['Route','.pick'],['Ship','#dkL']]}});
 ```
 
 ## Data and credits

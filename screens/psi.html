@@ -13,8 +13,6 @@ main{display:grid;grid-template:minmax(0,1fr) 162px 50px/clamp(230px,16vw,310px)
 /* phone */
 .phone #eq{left:14px;top:12px;right:14px}.phone #eq h1{font-size:19px}.phone #eq p{font-size:12px;margin-top:5px}
 .phone #bar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:10px 10px 4px!important;overflow:visible}.phone #bar button{border:1px solid var(--line);padding:0 4px}.phone #bar i{display:none}.phone #det{height:230px!important}.phone #mom{height:200px!important;aspect-ratio:auto}
-/* panes */
-.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <div id="dkL"></div><div id="dkB"></div>
@@ -24,8 +22,7 @@ main{display:grid;grid-template:minmax(0,1fr) 162px 50px/clamp(230px,16vw,310px)
  <div class="v"><div><span>Particle still in chamber</span><b id="nr"></b></div><div><span>Kinetic energy</span><b id="ke"></b></div><div><span>Position spread Δx</span><b id="dx"></b></div><div><span>Δx·Δp, limit is 0.50</span><b id="hu"></b></div></div>
  <div class="v"><label for="kk"><span>Launch momentum</span><b id="kv"></b></label><input type="range" id="kk" min=".25" max="1.25" step=".01" value=".78"><label for="tl"><span>Viewing angle</span><b id="tv"></b></label><input type="range" id="tl" min="0" max="68" step="1" value="42"></div></div>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,glow,text,rgba,set,V:Z}=FX,WH='#f4f6ff',DIM='#8f93a6';
 /* time-dependent Schrödinger equation on a grid, leapfrogging real and imaginary parts (Visscher) */
 const NX=256,NY=128,N=NX*NY,A=new Float32Array(N),Bi=new Float32Array(N),V=new Float32Array(N),MASK=new Float32Array(N),WALL=3,DT=.21;
@@ -63,13 +60,13 @@ void main(){vec2 p=bc(uv);float D=dot(p,p),a=1.-exp(-D*hs*2.2),s=sqrt(a),ph=atan
  float li=max(0.,dot(normalize(nn),normalize(vec3(-.5,.55,.65))));c*=.55+li*.75;c+=pow(li,24.)*a*.5;
  vec2 g=uv*vec2(32.,16.),gd=abs(fract(g-.5)-.5)/fwidth(g);c+=vec3(.12,.13,.2)*(1.-min(min(gd.x,gd.y),1.))*.8*(1.-s);
  float v=texelFetch(Q,ivec2(uv*vec2(256,128)),0).x;if(v>2.95)c=mix(c,vec3(.93,.95,1.)*(.55+.45*step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)*.125))),.92);else if(v>0.){float q=v*3.2,qw=fwidth(q);c+=vec3(.28,.3,.42)*(1.-smoothstep(0.,1.2,abs(fract(q)-.5)/max(qw,1e-4)))*.7+vec3(.05,.055,.09)*min(v*2.4,1.);}
- float ed=min(min(uv.x,1.-uv.x)*2.,min(uv.y,1.-uv.y));c+=vec3(.6)*(1.-smoothstep(0.,fwidth(ed)*1.5,ed));o=vec4(c+vec3(.012,.012,.02)*.4,clamp(max(c.r,max(c.g,c.b))*2.6+.3,0.,1.));}`);
+ float ed=min(min(uv.x,1.-uv.x)*2.,min(uv.y,1.-uv.y));c+=vec3(.6)*(1.-smoothstep(0.,fwidth(ed)*1.5,ed));o=vec4(c+vec3(.012,.012,.02),1);}`);
  const tx=(u)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t);for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);return t};tP=tx(0);tV=tx(1);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(gl.createVertexArray())}
 let Mx,peak=1e-3;function camera(){const a=tiltS*Math.PI/180,w=C.w,h=C.h,as=w/h,F=.62,tn=Math.tan(F/2),d=Math.max(.5*Math.cos(a)*1.02+.06,1.0/as)/tn+.36*Math.sin(a);cam={e:[0,-Math.sin(a)*d,Math.cos(a)*d],a,d,tn,as};Mx=FX.M4.mul(FX.M4.persp(F,as,.05,20),FX.M4.look(cam.e,[0,-.0,0],[0,Math.cos(a),Math.sin(a)]))}
 const proj=(x,y,z=0)=>{const X=(x/NX-.5)*2,Y=y/NY-.5,m=Mx,w=m[3]*X+m[7]*Y+m[11]*z+m[15];return[(m[0]*X+m[4]*Y+m[8]*z+m[12])/w*.5*C.w+C.w/2,C.h/2-(m[1]*X+m[5]*Y+m[9]*z+m[13])/w*.5*C.h]};
 const unproj=(sx,sy)=>{const nx=(sx/C.w*2-1)*cam.tn*cam.as,ny=(1-sy/C.h*2)*cam.tn,c=Math.cos(cam.a),s=Math.sin(cam.a),f=[0,s,-c],u=[0,c,s],r=[nx,f[1]+u[1]*ny,f[2]+u[2]*ny],k=-cam.e[2]/r[2];return[((cam.e[0]+r[0]*k)/2+.5)*NX,(cam.e[1]+r[1]*k+.5)*NY]};
 function render(t){camera();if(!gl)return;for(let k=0;k<N;k++){RG[k*2]=A[k];RG[k*2+1]=Bi[k]}let m=0;for(let k=0;k<N;k+=3){const v=A[k]**2+Bi[k]**2;if(v>m)m=v}peak=lerp(peak,Math.max(m,1.2e-4),.05);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tP);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,NX,NY,0,gl.RG,gl.FLOAT,RG);if(dirtyV){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tV);gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,NX,NY,0,gl.RED,gl.FLOAT,V);dirtyV=false}
- gl.viewport(0,0,C.c.width,C.c.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);pr.use();pr.m('M',Mx);pr.i('P',0);pr.i('Q',1);pr.f('hs',1.5/peak);pr.f('t',t);gl.uniform2i(pr.U.G,384,192);gl.drawArrays(gl.TRIANGLES,0,384*192*6)}
+ gl.viewport(0,0,C.c.width,C.c.height);gl.clearColor(.012,.012,.02,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);pr.use();pr.m('M',Mx);pr.i('P',0);pr.i('Q',1);pr.f('hs',1.5/peak);pr.f('t',t);gl.uniform2i(pr.U.G,384,192);gl.drawArrays(gl.TRIANGLES,0,384*192*6)}
 /* overlay: slingshot, detector plane, collapse flash */
 let sling=null;function over(dt){const g=ov.g;ov.clear();if(!trap){let m=1e-9;for(const v of hitR)if(v>m)m=v;const b=proj(NX,0),e=proj(NX,NY);glow(g,'#ffffff',1.4,c=>{for(let j=0;j<NY;j+=1){const s=(hitR[Math.max(0,j-1)]+hitR[j]*2+hitR[Math.min(NY-1,j+1)])/4/m,p=proj(NX-1,j+.5,s*.3);j?c.lineTo(...p):c.moveTo(...p)}},.2);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(...b);g.lineTo(...e);g.stroke()}
  /* rulers on the chamber edge: how likely each column and row is right now */
@@ -120,8 +117,7 @@ FX.deck('#dkB',{...pk,cols:[1.15,1.1,1.35,.95,1.2,1.35],rows:[1]},[
 {t:'In the chamber',v:()=>Z.pct(clamp(norm)),at:[3,0],d(g,w,h){const x=w/2,y=h/2,R=Math.min(w,h)/2-4;Z.ring(g,x,y,R,clamp(norm),{w:6,n:44});Z.line(g,x-R*.6,y-R*.4,R*1.2,R*.8,rN,{min:0,max:1.05})}},
 {t:'Uncertainty',v:()=>(CM[2]*dp).toFixed(2)+' ≥ 0.50',at:[4,0],d(g,w,h){const X=v=>w*clamp(Math.log10(v/2)/1.7),Y=v=>h-h*clamp((Math.log10(v)+2.2)/2.4);g.beginPath();g.moveTo(0,h);for(let i=0;i<=40;i++){const x=2*10**(i/40*1.7);g.lineTo(X(x),Y(.5/x))}g.lineTo(w,h);g.closePath();g.fillStyle='rgba(208,56,156,.22)';g.fill();g.strokeStyle='#d0389c';g.lineWidth=1;g.stroke();Z.t(g,'forbidden',4,h-4,{color:'#ff7cc6'});g.beginPath();for(let k=0;k<150;k++){const x=X(Math.max(2,rDx.at(k))),y=Y(Math.max(.006,rDp.at(k)));k?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle='rgba(255,255,255,.6)';g.stroke();Z.mark(g,X(Math.max(2,CM[2])),Y(Math.max(.006,dp)),4)}},
 {t:'Wavefunction in memory',at:[5,0],n:2,d(g,w,h){Z.hex(g,w,h,ROW[6])}}]);
-FX.mount({id:'psi',z:{hero:'#fld',left:'#dkL',right:'#side',low:['#dkB','#bar'],over:'#eq',c:['#ff5fb4','#5aa8ff','#ffb35c'],bloom:.85},
-m:{hero:['#fld'],size:'35%',tabs:[['Setup','#bar','#side>.v:last-child'],['Detector','#det','#mom','#side>.v:nth-child(3)'],['Wave','#dkL'],['Physics','#dkB']]},
+FX.mount({id:'psi',m:{hero:['#fld'],size:'35%',tabs:[['Setup','#bar','#side>.v:last-child'],['Detector','#det','#mom','#side>.v:nth-child(3)'],['Wave','#dkL'],['Physics','#dkB']]},
 hint:'Drag across the chamber to throw a particle. Shift-drag to draw walls.',about:'The chamber solves the Schrödinger equation on 32,768 points several times per frame. Height is the chance of finding the particle there. Colour is its phase, which is what makes waves cancel or reinforce. Hits on the screen are drawn from the wave itself.',tries:['Let Two slits run and watch the stripes build up from single dots.','Press Measure mid-flight. The wave collapses to one place, then spreads again.','In Open, draw your own maze and throw something into it.','Check the last readout: Δx·Δp never drops below one half.']});
 const NMS=Object.keys(SCN);let ai=0;FX.auto(()=>{const k=ai++%3;if(k===0)scene(NMS[(NMS.indexOf(mode)+1)%(NMS.length-1)]);else if(k===1)tl.set(20+Math.random()*48|0);else measure()},9);
 </script></body></html>

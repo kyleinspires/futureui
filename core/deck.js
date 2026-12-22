@@ -37,7 +37,7 @@ const V={K,
  /* magnitudes of the lowest frequency bins of a signal */
  dft(at,n,m,out=new Float32Array(m)){let mean=0;for(let i=0;i<n;i++)mean+=at(i);mean/=n;for(let k=0;k<m;k++){let r=0,q=0;const w=TAU*(k+1)/n;let c=1,s=0;const cw=Math.cos(w),sw=Math.sin(w);for(let i=0;i<n;i++){const v=(at(i)-mean)*(.5-.5*Math.cos(TAU*i/n));r+=v*c;q+=v*s;const t=c*cw-s*sw;s=s*cw+c*sw;c=t}out[k]=Math.hypot(r,q)/n*4}return out},
  /* a Strip that samples itself */
- rec(f,{n=150,hz=14}={}){const s=new Strip(n);let lead=2;s.m=0;/* the first samples are taken before the station has settled, so they are left out; m counts the real ones */loop(()=>{const v=f();if(!Number.isFinite(v)||lead-->0)return;if(!s.m)s.b.fill(v);s.push(v);s.m++},1/hz);FX.recs.push(s);return s},
+ rec(f,{n=150,hz=14}={}){const s=new Strip(n);let lead=2;s.m=0;/* the first samples are taken before the station has settled, so they are left out; m counts the real ones */loop(()=>{const v=f();if(!Number.isFinite(v)||lead-->0)return;if(!s.m)s.b.fill(v);s.push(v);s.m++},1/hz);return s},
  peaks(n,fall=.45){const v=new Float32Array(n);return{v,up(a,dt){for(let i=0;i<n;i++)v[i]=Math.max(a[i],v[i]-fall*dt)}}},
  pct:v=>Math.round(clamp(v,-9,9)*100)+'%'};
 /* small pixel images: a still field, or one that scrolls a row at a time */
@@ -61,10 +61,8 @@ const FRAME={
  rule(g,x,y,w,h,on){g.fillStyle=on?K.ink:K.line;g.fillRect(x,y,w,1);g.fillStyle=on?K.ink:K.a;g.fillRect(x,y,Math.min(26,w*.3),2);g.fillStyle=rgba(K.dim,.5);for(let i=1;i<=4;i++)g.fillRect(x+w-i*5,y,1,4)},
  side(g,x,y,w,h,on){g.fillStyle=rgba(K.a,.03);g.fillRect(x,y,w,h);g.fillStyle=on?K.ink:rgba(K.a,.7);g.fillRect(x,y,2,h);g.fillStyle=K.line;g.fillRect(x,y+h-1,w,1)},
  hair(g,x,y,w,h,on){g.strokeStyle=on?K.ink:K.line;g.lineWidth=1;g.strokeRect(x+.5,y+.5,w-1,h-1)}};
-/* the pane behind each cell: smoked glass, lit from above, with a bright top edge */
-function glass(g,x,y,w,h,f,on){const c=f==='cut'?10:0;g.beginPath();g.moveTo(x,y);g.lineTo(x+w-c,y);if(c)g.lineTo(x+w,y+c);g.lineTo(x+w,y+h);g.lineTo(x+c,y+h);if(c)g.lineTo(x,y+h-c);g.closePath();g.fillStyle=rgba(K.bg,on?.3:.46);g.fill();const G=g.createLinearGradient(x,y,x+w*.35,y+h);G.addColorStop(0,rgba(K.ink,on?.17:.1));G.addColorStop(.38,rgba(K.a,on?.09:.045));G.addColorStop(.4,rgba(K.a,on?.05:.018));G.addColorStop(1,rgba(K.a,on?.1:.05));g.fillStyle=G;g.fill();g.fillStyle=rgba(K.ink,.26);g.fillRect(x+1,y,w-c-2,1)}
 const HD=18,decks=[];let zoomed=null;
-function paint(g,c,x,y,w,h,t,D,on){g.wd=D.stretch;/* part of the font string, because setting a canvas font resets its width */glass(g,x,y,w,h,D.frame,on);FRAME[D.frame](g,x,y,w,h,on);const p=7;let top=4;if(c.t){top=HD+3;let s=11.5;const v=c.v?String(c.v()):'';g.font=`600 ${D.stretch||''} ${s}px ${getComputedFont()}`;const tw=g.measureText(c.t).width,vw=v?g.measureText(v).width+7:0,k=(w-p*2)/(tw+vw);/* narrow cells: shrink a little to keep the value, and drop it only when that is not enough */c.tight=v&&k<.78;s*=clamp(c.tight?(w-p*2)/tw:k,.78,1);text(g,c.t,x+p,y+13,{size:s,weight:600,color:on?K.ink:K.a});if(v){if(!c.tight)text(g,v,x+w-p,y+13,{size:s,weight:600,color:K.ink,align:'right'})}}
+function paint(g,c,x,y,w,h,t,D,on){g.wd=D.stretch;/* part of the font string, because setting a canvas font resets its width */FRAME[D.frame](g,x,y,w,h,on);const p=7;let top=4;if(c.t){top=HD+3;let s=11.5;const v=c.v?String(c.v()):'';g.font=`600 ${D.stretch||''} ${s}px ${getComputedFont()}`;const tw=g.measureText(c.t).width,vw=v?g.measureText(v).width+7:0,k=(w-p*2)/(tw+vw);/* narrow cells: shrink a little to keep the value, and drop it only when that is not enough */c.tight=v&&k<.78;s*=clamp(c.tight?(w-p*2)/tw:k,.78,1);text(g,c.t,x+p,y+13,{size:s,weight:600,color:on?K.ink:K.a});if(v){if(!c.tight)text(g,v,x+w-p,y+13,{size:s,weight:600,color:K.ink,align:'right'})}}
  const W=w-p*2,H=h-top-p;if(W<8||H<8)return;g.save();g.beginPath();g.rect(x+1,y+top-2,w-2,h-top);g.clip();g.translate(x+p,y+top);try{c.d(g,W,H,t)}catch(e){if(!c.err){c.err=e;console.error(`cell "${c.t}"`,e)}}g.restore()}
 let cf;const getComputedFont=()=>cf||(cf=getComputedStyle(document.body).fontFamily);
 
@@ -80,7 +78,7 @@ function deck(sel,opt,cells){const box=typeof sel==='string'?$(sel):sel,D={cols:
  C.c.setAttribute('role','img');C.c.setAttribute('aria-label','Live readouts: '+cells.map(c=>c.t).filter(Boolean).join(', '));
  const hit=e=>{const x=e.offsetX,y=e.offsetY;return R.findIndex(r=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3])};
  C.c.addEventListener('pointermove',e=>{const i=hit(e);if(i!==hot){hot=i;C.dirty=true;C.c.style.cursor=i<0?'':'zoom-in'}});C.c.addEventListener('pointerleave',()=>{hot=-1;C.dirty=true});C.c.addEventListener('click',e=>{const i=hit(e);if(i>=0)enlarge(cells[i],R[i],D)});
- loop((dt,t)=>{fr++;for(const c of cells)c.s&&c.s(dt,t);if(!vis)return;const all=C.dirty;if(all){C.clear();C.dirty=false;/* soft shadows in the gaps, drawn once */C.g.save();C.g.shadowColor='rgba(0,0,0,.85)';C.g.shadowBlur=9*C.r;C.g.shadowOffsetY=4*C.r;C.g.fillStyle='#000';for(const[x,y,w,h]of R)C.g.fillRect(x+1,y+1,w-2,h-2);C.g.restore()}cells.forEach((c,i)=>{if(!all&&(fr+i)%(c.n||2))return;const[x,y,w,h]=R[i];if(w<10||h<10)return;if(D.back){C.g.clearRect(x,y,w,h);C.g.fillStyle=rgba(K.bg,D.back);C.g.fillRect(x,y,w,h)}else C.g.clearRect(x,y,w,h);paint(C.g,c,x,y,w,h,t,D,i===hot)})});
+ loop((dt,t)=>{fr++;for(const c of cells)c.s&&c.s(dt,t);if(!vis)return;const all=C.dirty;if(all){C.clear();C.dirty=false;}cells.forEach((c,i)=>{if(!all&&(fr+i)%(c.n||2))return;const[x,y,w,h]=R[i];if(w<10||h<10)return;if(D.back){C.g.clearRect(x,y,w,h);C.g.fillStyle=rgba(K.bg,D.back);C.g.fillRect(x,y,w,h)}else C.g.clearRect(x,y,w,h);paint(C.g,c,x,y,w,h,t,D,i===hot)})});
  const o={cells,C,D,get R(){return R}};decks.push(o);return o}
 
 /* click a cell to see it large; it keeps running */

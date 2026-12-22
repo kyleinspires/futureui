@@ -19,8 +19,6 @@ aside>div{padding:16px 20px;border-bottom:1px solid var(--line)}aside h2{color:v
 /* phone */
 .phone #id{position:absolute;padding:14px 60px 40px 14px;max-width:96%}.phone #id h1{font-size:38px}.phone #id p{font-size:13px;margin-top:6px}
 .phone .sheet>section>div:not(.cv):not(.dk){padding:12px!important}.phone #bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.phone #bar input{grid-column:1/-1;width:100%;font-size:16px;height:44px}.phone #near button{align-items:center;min-height:38px}.phone #hr{height:330px!important}.phone #rt{min-height:4.4em}
-/* panes */
-#dkB,aside{background:none}
 </style></head><body>
 <main>
  <div class="cv" id="map"></div>
@@ -34,8 +32,7 @@ aside>div{padding:16px 20px;border-bottom:1px solid var(--line)}aside h2{color:v
   <div><button id="clr" style="width:100%">Clear star filter</button></div>
  </aside>
 </main>
-<script src="../assets/data/stars.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../assets/data/stars.js"></script><script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,glow,text,rgba,set,V}=FX,LY=3.26156,VIO='#a99bff',DIM='#9a97c4';
 /* colour index to temperature (Ballesteros) to screen colour */
 const temp=ci=>4600*(1/(.92*ci+1.7)+1/(.92*ci+.62));
@@ -93,7 +90,7 @@ FX.loop(()=>{SHELL.fill(0);KN.fill(0);nIn=0;const[a,b,c]=EYE;for(const s of N){c
 const spd=(()=>{let l=[0,0,0],v=0;return dt=>{const d=Math.hypot(EYE[0]-l[0],EYE[1]-l[1],EYE[2]-l[2])*LY/dt;l=EYE.slice();return v=lerp(v,d,.15)}})();let VEL=0;FX.loop(dt=>VEL=spd(dt));const rV=V.rec(()=>Math.log10(1+VEL),{hz:15});let tkO=0;
 const ak={frame:'side'};
 const rgb=c=>"#"+c.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("");
-FX.deck('#dkL',{...ak,cols:[1,1],rows:[1.25,1,1.15,1]},[
+FX.deck('#dkL',{...ak,back:.8,cols:[1,1],rows:[1.25,1,1.15,1]},[
 {t:'Whole sky from here',v:()=>'mag 5 and brighter',at:[0,0,2],n:3,d(g,w,h){const x=w/2,y=h/2,A=w/2-1,B=Math.min(h/2-1,A/2);for(const k of[.33,.66,1]){g.beginPath();g.ellipse(x,y,A*k,B,0,0,TAU);g.strokeStyle='rgba(150,140,255,.22)';g.lineWidth=1;g.stroke()}g.beginPath();g.moveTo(x-A,y);g.lineTo(x+A,y);g.stroke();for(const s of sup){if(s.m>5)continue;const X=s.x-EYE[0],Y=s.y-EYE[1],Z=s.z-EYE[2],r=Math.hypot(X,Y,Z);if(r<1e-4)continue;let l=((Math.atan2(Y,X)-cam.yaw)%TAU+TAU*1.5)%TAU-Math.PI;const b=Math.asin(clamp(Z/r,-1,1));let q=b;for(let i=0;i<3;i++)q-=(2*q+Math.sin(2*q)-Math.PI*Math.sin(b))/(2+2*Math.cos(2*q)+1e-3);const z=clamp(2.6-s.m*.4,.8,4.5);g.fillStyle=rgba(s.c,clamp(1.1-s.m*.13,.3,1));g.fillRect(x+A*l/Math.PI*Math.cos(q)-z/2,y-B*Math.sin(q)-z/2,z,z)}}},
 {t:'Brightest from here',v:()=>'magnitude',at:[0,1,2],n:4,d(g,w,h){const n=Math.min(9,Math.floor(h/12.5));V.hbars(g,w,h,TOP.slice(0,n).map(s=>[s.n.slice(0,15),(7-s.m)/12,s.m.toFixed(2),rgb(s.c)]),{lab:.42,val:.16})}},
 {t:'Starlight',v:()=>FX.fmt(Math.round(F.T/10)*10)+' K',at:[0,2,2],n:3,s(dt,t){this.p=t},d(g,w,h){const n=Math.floor(w/3),T=F.T,b=l=>1/(l**5*(Math.exp(1.4388e7/(l*T))-1)),pk=b(2.898e6/T>300&&2.898e6/T<950?2.898e6/T:T>8000?300:950),L=[[393,.6],[410,T>7e3?.5:.1],[434,T>7e3?.6:.15],[486,T>7e3?.75:.25],[517,T<6500?.5:.1],[589,T<6000?.55:.1],[656,T>5e3?.7:.25],[687,.35],[760,.4]],a=new Float32Array(n);for(let i=0;i<n;i++){const l=300+650*i/n;let v=b(l)/pk;for(const[c,d]of L)v*=1-d*Math.exp(-(((l-c)/3.4)**2));a[i]=v*(1+.03*FX.noise(i*.7,(this.p||0)*6));g.fillStyle=l<385||l>740?'#4b4780':wl(l);g.globalAlpha=.8;g.fillRect(i*3,h-9-(h-12)*clamp(a[i]),2,(h-12)*clamp(a[i]))}g.globalAlpha=1;V.line(g,0,3,n*3,h-12,a,{min:0,max:1,color:'#efeeff',fill:0,dot:false,width:1});V.t(g,'300 nm',0,h,{size:9});V.t(g,'950',w,h,{size:9,align:'right'})}},
@@ -106,8 +103,7 @@ FX.deck('#dkB',{...ak,cols:[1.05,1.35,1.1,1.35,1.2,1.7],rows:[1]},[
 {t:'Jump profile',v:()=>route?`${route.length-1} jumps`:'no route',at:[3,0],n:1,d(g,w,h,t){if(!route){V.t(g,F.i?'Raise the jump range':'Choose a destination',0,h/2);return}const L=route.length-1,b=w/L,m=RG;for(const k of[.5,1]){g.fillStyle='rgba(169,155,255,.25)';g.fillRect(0,h-14-(h-26)*k,w,1)}const u=(t*.7)%L;for(let i=0;i<L;i++){const d=dist(route[i],route[i+1])*LY,H=(h-26)*d/m,on=(u|0)===i;g.fillStyle=on?'rgba(239,238,255,.95)':rgba(route[i+1].c,.55);g.fillRect(b*i+1,h-14-H,Math.max(1,b-3),H);if(b>17)V.t(g,d.toFixed(1),b*(i+.5),h-18-H,{size:9,align:'center',color:'#fff'})}g.fillStyle='#fff';g.fillRect(u*b-1,h-11,3,5);V.t(g,'Sol',0,h,{size:9});V.t(g,F.n.slice(0,12),w,h,{size:9,align:'right'})}},
 {t:'Side view',v:()=>'distance and height',at:[4,0],n:3,d(g,w,h){const S=Math.max(8,cam.dist*1.7),X=v=>w/2+v/S*w/2,c=Math.cos(cam.yaw),s=Math.sin(cam.yaw);g.fillStyle='rgba(169,155,255,.35)';g.fillRect(0,h/2,w,1);for(const q of N){const r=-(q.x-F.x)*s+(q.y-F.y)*c,z=q.z-F.z;if(Math.abs(r)>S||Math.abs(z)>S*h/w)continue;g.fillStyle=rgba(q.c,q.M<1?.95:.4);const k=q.M<1?2:1;g.fillRect(X(r),h/2-z/S*w/2,k,k)}g.strokeStyle='#fff';g.lineWidth=1;const ex=X(-cam.dist*cam.cp),ey=h/2-cam.dist*cam.sp/S*w/2;g.beginPath();g.moveTo(ex,ey);g.lineTo(w/2,h/2);g.globalAlpha=.5;g.stroke();g.globalAlpha=1;g.fillStyle='#fff';g.fillRect(ex-3,ey-3,6,6);V.mark(g,w/2,h/2,3)}},
 {t:'Catalogue',v:()=>'x, y, z, magnitude',at:[5,0],n:1,s(dt){tkO+=dt*22},d(g,w,h){const rh=13.5,i0=Math.floor(tkO/rh),f=tkO%rh;for(let r=0;r<h/rh+1;r++){const s=N[(i0+r)%N.length],y=rh*(r+.8)-f,c=[.4,.55,.7,.84,1];g.fillStyle=rgba(s.c);g.fillRect(0,y-6,4,5);V.t(g,s.n.slice(0,15),9,y,{color:s===F?'#fff':'#d8d3ff'});[s.x*LY,s.y*LY,s.z*LY,s.M,s.ci].forEach((v,k)=>V.t(g,v.toFixed(k>2?2:1),w*c[k],y,{align:'right',color:k>2?'#a99bff':'#9a97c4'}))}}}]);
-FX.mount({id:'astro',z:{hero:'#map',left:'#dkL',right:'aside',low:'#dkB',over:['#id','#bar'],c:['#ffd08a','#6fb4ff'],frost:true},
-m:{hero:['#map','#id'],size:'48%',tabs:[['Find','#bar','#near'],['Route','#route'],['Sky','#dkL'],['Stars','#hr','aside>div:last-child'],['Place','#dkB']]},
+FX.mount({id:'astro',m:{hero:['#map','#id'],size:'48%',tabs:[['Find','#bar','#near'],['Route','#route'],['Sky','#dkL'],['Stars','#hr','aside>div:last-child'],['Place','#dkB']]},
 hint:'Click a star to fly to it. Scroll to zoom, drag to turn. Drag on the colour chart to filter.',about:`These are ${N.length.toLocaleString()} real stars at their measured distances. From Sol the constellations look right. Move away and the lines shear apart, because their stars were never near each other. Brightness is recalculated for wherever you are.`,tries:['Press View from Sol, then Leave Sol, and watch Orion come undone.','Fly to Betelgeuse, then shorten the jump range until the route breaks.','Drag a box around the lower right of the colour chart to see only red dwarfs.'],credit:'Star data: HYG Database v4.1, CC BY-SA 4.0. Constellation figures: d3-celestial.'});
 const TOUR=['Sirius','Vega','Betelgeuse','Arcturus','Sol','Polaris','Fomalhaut','Antares','Altair','Regulus'];let ti=0;FX.auto(()=>{const s=N.find(s=>s.n===TOUR[ti%TOUR.length]);ti++;if(!s)return;if(s.i===0){focus(s,false);cam.gd=.02}else{jr.set(clamp(9+Math.random()*12,4,30));focus(s)}},13);
 </script></body></html>

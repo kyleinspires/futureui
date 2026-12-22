@@ -5,7 +5,7 @@ const q=new URLSearchParams(location.search),embed=q.has('embed');
 const isPhone=()=>q.get('view')==='phone'||(q.get('view')!=='desk'&&(innerWidth<=900||(matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<=600)));
 const phone=isPhone(),root=document.documentElement,shape=()=>{root.classList.toggle('land',innerWidth>innerHeight*1.15)};root.classList.toggle('phone',phone);root.classList.toggle('desk',!phone);shape();
 {let t;addEventListener('resize',()=>{shape();clearTimeout(t);t=setTimeout(()=>{if(isPhone()!==phone)location.reload()},400)})}
-const cvs=[],recs=[];
+const cvs=[];
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2,RAD=Math.PI/180;
 const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a));return v*v*(3-2*v)};
@@ -24,9 +24,8 @@ const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const 
 function canvas(box,{dpr=2,gl=false,opts}={}){
  box=typeof box==='string'?$(box):box;const c=document.createElement('canvas');box.append(c);
  const o={c,box,w:1,h:1,r:1,dirty:true,onsize:null};
- if(gl){o.gl=c.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance',...opts});}else o.g=c.getContext('2d',opts);
- /* panes are shown at a slight angle, so small canvases carry spare resolution to stay sharp */
- const size=()=>{const w=box.clientWidth,h=box.clientHeight,r=Math.max(Math.min(devicePixelRatio||1,phone?Math.min(dpr,2):dpr),!phone&&!gl&&w*h<innerWidth*innerHeight*.3?1.5:0);o.w=Math.max(1,w);o.h=Math.max(1,h);o.r=r;c.width=Math.round(o.w*r);c.height=Math.round(o.h*r);if(o.g)o.g.setTransform(r,0,0,r,0,0);o.dirty=true;o.onsize&&o.onsize()};
+ if(gl){o.gl=c.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',...opts});}else o.g=c.getContext('2d',opts);
+ const size=()=>{const b=box.getBoundingClientRect(),r=Math.min(devicePixelRatio||1,dpr);o.w=Math.max(1,b.width);o.h=Math.max(1,b.height);o.r=r;c.width=Math.round(o.w*r);c.height=Math.round(o.h*r);if(o.g)o.g.setTransform(r,0,0,r,0,0);o.dirty=true;o.onsize&&o.onsize()};
  o.size=size;size();new ResizeObserver(size).observe(box);
  o.clear=()=>o.g.clearRect(0,0,o.w,o.h);cvs.push(o);
  return o}
@@ -82,7 +81,7 @@ let autoBtn;const auto=(f,every=6)=>{autoF=f;autoE=every;autoA=every-1.5;loop(dt
 
 function range(sel,f){const i=typeof sel==='string'?$(sel):sel;const u=()=>{i.style.setProperty('--p',(i.value-i.min)/(i.max-i.min)*100+'%')};i.addEventListener('input',()=>{u();f&&f(+i.value,true)});u();i.set=v=>{i.value=v;u();f&&f(+i.value,false)};return i}
 /* pointer dragging in canvas-local coordinates */
-function drag(box,{down,move,up,hover}){const e=typeof box==='string'?$(box):box;let on=false;const at=v=>{const w=e.clientWidth,h=e.clientHeight,n=v.target;if(n===e||(n.tagName==='CANVAS'&&n.parentNode===e))return[v.offsetX,v.offsetY,w,h];const b=e.getBoundingClientRect();return[(v.clientX-b.left)*w/b.width,(v.clientY-b.top)*h/b.height,w,h]};
+function drag(box,{down,move,up,hover}){const e=typeof box==='string'?$(box):box;let on=false;const at=v=>{const b=e.getBoundingClientRect();return[v.clientX-b.left,v.clientY-b.top,b.width,b.height]};
  e.addEventListener('pointerdown',v=>{const p=at(v);if(down&&down(...p,v)===false)return;on=true;e.setPointerCapture(v.pointerId)});
  e.addEventListener('pointermove',v=>{const p=at(v);on?move&&move(...p,v):hover&&hover(...p,v)});
  const u=v=>{if(on){on=false;up&&up(...at(v),v)}};e.addEventListener('pointerup',u);e.addEventListener('pointercancel',u);e.addEventListener('pointerleave',v=>{if(!on&&hover)hover(-1,-1,1,1,v)})}
@@ -97,7 +96,7 @@ function phoneLayout({hero,size='46%',tabs}){
  for(const w=document.createTreeWalker(S,4);w.nextNode();){const n=w.currentNode;if(/click/i.test(n.data))n.data=n.data.replace(/click/g,'tap').replace(/Click/g,'Tap')}
  main.style.setProperty('--hero',size);main.append(H,T,S);const spy=()=>{if(performance.now()-held<900)return;const y=S.scrollTop+S.clientHeight*.3,end=S.scrollTop+S.clientHeight>S.scrollHeight-4;let k=0;secs.forEach(([s],i)=>{if(s.offsetTop<=y)k=i});if(end&&S.scrollTop>4)k=secs.length-1;mark(S.scrollTop<8?0:k)};S.addEventListener('scroll',spy,{passive:true});spy();for(const c of cvs)c.size()/* before the first frame, so nothing draws at zero width */}
 
-function mount({id,hint='',about='',tries=[],credit='',z,m}){
+function mount({id,hint='',about='',tries=[],credit='',m}){
  if(phone&&m)phoneLayout(m);
  const C=window.CATALOG,i=C.findIndex(c=>c.id===id),me=C[i],pv=C[(i+C.length-1)%C.length],nx=C[(i+1)%C.length];
  document.title=me.name+' · Future UI';if(embed)document.body.classList.add('embed');
@@ -113,8 +112,7 @@ function mount({id,hint='',about='',tries=[],credit='',z,m}){
  let qt;const wake=()=>{document.body.classList.remove('quiet');clearTimeout(qt);qt=setTimeout(()=>document.fullscreenElement&&document.body.classList.add('quiet'),2600)};
  document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);wake()});addEventListener('pointermove',wake);
  if(phone)dlg.querySelector('form').before(el('div',{class:'opts'},autoBtn,sb));if(!document.documentElement.requestFullscreen)rail.lastChild.remove();
- if(FX.depth)FX.depth(z);
  try{if(localStorage.fxs&&!embed)addEventListener('pointerdown',()=>{sound.toggle(true);su()},{once:true})}catch{}
 }
-return{$,$$,q,embed,phone,cvs,recs,clamp,lerp,smooth,TAU,RAD,rng,gauss,hash,noise,hex,rgba,mix,ramp,el,canvas,glow,text,loop,Strip,Orbit,program,QUAD,M4,sound,auto,range,drag,fmt,set,mount,pilot:()=>autoF&&autoF()}
+return{$,$$,q,embed,phone,clamp,lerp,smooth,TAU,RAD,rng,gauss,hash,noise,hex,rgba,mix,ramp,el,canvas,glow,text,loop,Strip,Orbit,program,QUAD,M4,sound,auto,range,drag,fmt,set,mount,pilot:()=>autoF&&autoF()}
 })();

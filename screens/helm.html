@@ -23,8 +23,6 @@ dl .big{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space
 .phone #head{left:14px;top:12px}.phone #head h1{font-size:30px}.phone #head p{font-size:12.5px;margin-top:5px}
 .phone .pick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:10px 10px 4px!important}.phone .pick span{grid-column:1/-1;padding:2px 0 0}.phone .pick button{padding:7px 2px}
 .phone dl div{padding:7px 14px}.phone dl .big dd{font-size:28px}.phone #speed{height:84px}.phone #pork{height:300px}.phone section>h2{padding:12px 14px 0!important}.phone #time{height:140px}
-/* panes */
-.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <div id="dkL"></div>
@@ -41,8 +39,7 @@ dl .big{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space
  <div id="dkB"></div>
  <div class="cv" id="time"></div>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,RAD,glow,text,rgba,set,V}=FX,GOLD='#ffc247',ICE='#8fe0ff',DIM='#a39a82';
 const MU=0.01720209895**2,KMS=1731.456836;
 /* JPL mean elements: a, e, inclination, mean longitude, longitude of perihelion, node; then rates per century */
@@ -164,8 +161,7 @@ FX.deck('#dkB',{cols:[1.25,1.15,1.2,1.5,.8,1.1],rows:[1],frame:'corner'},[
 FX.deck('#dkR',{cols:[1,1],rows:[1],frame:'corner'},[
 {t:'Transfer orbit',at:[0,0],d(g,w,h){if(!EL)return;V.rows(g,w,h,[['Semi-major axis',EL.a.toFixed(3)+' AU'],['Eccentricity',EL.e.toFixed(4)],['Inclination',EL.i.toFixed(2)+'°'],['Perihelion',EL.q.toFixed(3)+' AU'],['Aphelion',EL.Q>0?EL.Q.toFixed(3)+' AU':'escape'],['Period',isNaN(EL.T)?'none':FX.fmt(EL.T)+' d']],{max:11.5})}},
 {t:'Orbit memory',at:[1,0],v:()=>'live bytes',d(g,w,h){V.hex(g,w,h,RAW)}}]);
-FX.mount({id:'helm',z:{hero:'#sky',left:'#dkL',right:'aside',low:['#dkB','#time'],over:'#head',c:['#8fe0ff','#ff8a3d']},
-m:{hero:['#sky'],size:'45%',tabs:[['Route','#pick','aside dl','#speed'],['Windows','aside h2','#pork','#dkR'],['Ship','#dkL'],['Flight','#dkB','#time']]},
+FX.mount({id:'helm',m:{hero:['#sky'],size:'45%',tabs:[['Route','#pick','aside dl','#speed'],['Windows','aside h2','#pork','#dkR'],['Ship','#dkL'],['Flight','#dkB','#time']]},
 hint:'Click the launch window chart to choose a trajectory. Drag space to orbit, scroll to zoom.',about:'Planet positions come from JPL mean orbital elements and are correct for today’s date. Each pixel of the launch chart is a separate Lambert problem: the one orbit that leaves here on this day and arrives there on that one.',tries:['Set a course from Earth to Jupiter and compare its fuel cost with Mars.','Drag across the bright valleys in the launch chart and watch the arc bend.','Drag the distance ribbon to run the solar system forwards and back.'],credit:'Orbital elements: E. M. Standish, JPL. Burns assume a low circular parking orbit at each end.'});
 setup();
 FX.auto(()=>{const r=Math.random();if(r<.35){A=P[2];do B=P[Math.random()*7|0];while(B===A);setup()}else if(best&&fill>=NX*NY){choose(clamp(lerp(D0,D1,best[1]/NX)+FX.gauss()*(D1-D0)*.03,D0,D1),clamp(lerp(F0,F1,best[2]/NY)+FX.gauss()*(F1-F0)*.05,F0,F1),true);cam.gd=Math.max(A.e[0],B.e[0])*(1.8+Math.random()*1.6)}},16);

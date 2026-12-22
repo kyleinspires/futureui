@@ -12,8 +12,6 @@ main{display:grid;grid-template:200px minmax(0,1fr) 150px 42px/clamp(200px,12.5v
 /* phone */
 .phone .hero>#wf{flex:0 0 122px}.phone .hero>#msg{flex:1}.phone .hero>#tick{flex:0 0 30px}
 .phone #key{height:440px!important}.phone #btn{grid-template-columns:1fr 1fr;gap:6px;padding:8px!important}.phone #btn button{border:1px solid var(--line);padding:8px;text-align:center;font-size:13px}.phone #iq,.phone #fit{height:230px!important}
-/* panes */
-.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <div class="cv" id="wf"></div><div class="cv" id="key"></div><div class="cv" id="msg"></div>
@@ -21,8 +19,7 @@ main{display:grid;grid-template:200px minmax(0,1fr) 150px 42px/clamp(200px,12.5v
  <div id="rt"><div class="cv" id="iq"></div><div class="cv" id="fit"></div><div id="btn"><button id="scan">Scan to next signal</button><button id="again">Break the key again</button></div></div>
  <div class="cv" id="tick"></div>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
-<script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script>
 const{lerp,clamp,TAU,glow,text,rgba,set,V}=FX,GR='#4dff88',WH='#eaffef',DIM='#73a081',AM='#ffd65c';
 const MS=[['Keth beacon',.13,'WE ARE THE KETH OF THE NINTH RING. OUR SUN IS OLD AND OUR CHILDREN ARE MANY. WE DO NOT ASK FOR SHIPS OR FOR WEAPONS. WE ASK ONLY THAT YOU LEAVE A LIGHT BURNING AT THE EDGE OF YOUR SYSTEM SO THAT THOSE WHO COME AFTER US WILL KNOW THEY ARE NOT ALONE IN THE DARK.'],
 ['Oruun trader',.31,'THIS IS A TRADE NOTICE TO ALL SHIPS IN THE OUTER LANES. THE GATE AT TARN IS CLOSED UNTIL THE STORM HAS PASSED. WE HAVE GRAIN AND CLEAN WATER TO SELL. WE WILL TAKE MUSIC IN PAYMENT. THE LAST SONG WE WERE GIVEN HAS BEEN PLAYED SO OFTEN THAT THE CHILDREN NOW SING IT IN THEIR SLEEP.'],
@@ -90,8 +87,7 @@ FX.deck('#dkB',{...bk,cols:[1.75,1.3,1.2,1.2,1.05,1.1],rows:[1]},[
 {t:'Around the carrier',v:()=>(1400+tune*40).toFixed(2),at:[3,0],n:2,d(g,w,h){const c=tune*BN,n=72,a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=clamp((spec[clamp(Math.round(c+i-n/2),0,BN-1)]-.44)*2.2);V.bars(g,0,0,w,h,a,{max:1,gap:1,color:q>.5?GR:AM,hot:.75,hotc:'#fff'});g.fillStyle='rgba(255,255,255,.7)';g.fillRect(w/2,0,1,h)}},
 {t:'Lock',v:()=>V.pct(q),at:[4,0],n:1,d(g,w,h){const x=w*.3,y=h/2,R=Math.min(w*.28,h/2-2);V.ring(g,x,y,R,clamp(q),{w:5,n:32,color:q>.5?GR:AM});const a=ang-Math.PI/2+Math.sin(clockS*3)*.06*q;g.strokeStyle='#fff';g.lineWidth=1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*R*.75,y+Math.sin(a)*R*.75);g.stroke();V.line(g,w*.64,4,w*.36,h-8,rQ,{min:0,max:1.05,color:q>.5?GR:AM})}},
 {t:'Solver memory',at:[5,0],n:2,d(g,w,h){V.hex(g,w,h,KM)}}]);
-FX.mount({id:'babel',z:{hero:'#msg',left:'#key',right:['#rt','#dkM'],low:['#wf','#dkB','#tick'],c:['#ffd65c','#c8ff9a']},
-m:{hero:['#wf','#msg','#tick'],size:'52%',tabs:[['Solver','#btn','#dkM'],['Signal','#dkB','#iq'],['Key','#key'],['Progress','#fit']]},
+FX.mount({id:'babel',m:{hero:['#wf','#msg','#tick'],size:'52%',tabs:[['Solver','#btn','#dkM'],['Signal','#dkB','#iq'],['Key','#key'],['Progress','#fit']]},
 hint:'Drag across the spectrum to tune. Centre a signal and the translator starts work.',about:'Five transmissions are hidden in the noise, each in its own invented script. Once you lock one, the translator tries thousands of substitution keys, keeping those that make the text look more like language. Nothing is revealed on a timer. It really does crack each message.',tries:['Switch the sound on and tune by ear.','Watch the common glyphs settle first, and the rare ones last.','Press Break the key again. It takes a different path every time.','Find the message from Unknown origin, near the top of the band.'],credit:'All languages and messages are original to this project.'});
 FX.auto(()=>{if(done||q<.4)next()},14);
 </script></body></html>
