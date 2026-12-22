@@ -23,6 +23,8 @@ Live at https://kyleinspires.github.io/futureui
 
 `F` full screen, `←` `→` change station, `M` sound, `A` autopilot, `H` index, `?` guide.
 
+On a large screen, click any small panel to enlarge it while it keeps running. Click again or press Escape to put it back.
+
 Leave a station alone for twelve seconds and the autopilot takes over, which makes any of them suitable for a wall display. Add `?embed=1` to a station's address to hide the navigation bar.
 
 ## Running it
@@ -36,6 +38,16 @@ There is no build step and there are no dependencies. Open `index.html`, or serv
 3. Add a 16:9 picture named after the station in `assets/posters/`.
 
 `core/ui.js` provides the shared pieces: canvases, the animation loop, a 3D orbit camera, WebGL helpers, strip charts, sound, sliders and the autopilot.
+
+`core/deck.js` provides the walls of small instruments. A deck is a grid of cells that share one canvas:
+
+```js
+FX.deck('#panel',{frame:'corner',cols:[1,1],rows:[1,2]},[
+  {t:'Speed',v:()=>ship.speed.toFixed(1),at:[0,0],d(g,w,h){FX.V.line(g,0,0,w,h,history)}},
+]);
+```
+
+`t` is the title, `v` the value beside it, `at` is `[column, row, column span, row span]`, and `d` draws the cell. Add `n` to redraw only every nth frame. `FX.V` holds the drawing parts: bars, gauges, dials, tapes, strips, scrolling images and polar plots. Each cell should read the station's own state, never invented numbers.
 
 ## Data and credits
 

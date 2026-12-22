@@ -26,7 +26,7 @@ function canvas(box,{dpr=2,gl=false,opts}={}){
  return o}
 /* bright line with a soft halo, without shadowBlur */
 function glow(g,color,w,path,k=.16){g.lineJoin='round';g.beginPath();path(g);for(const[e,m]of[[15,.28],[8,.5],[3.5,1]]){g.strokeStyle=rgba(color,k*m);g.lineWidth=w+e;g.stroke()}g.strokeStyle=typeof color==='string'?color:rgba(color);g.lineWidth=w;g.stroke()}
-function text(g,s,x,y,{size=12,color='#fff',align='left',base='alphabetic',font=getFont(),weight=400,ls=0}={}){g.font=`${weight} ${size}px ${font}`;g.fillStyle=color;g.textAlign=align;g.textBaseline=base;if(g.letterSpacing!==undefined)g.letterSpacing=ls+'px';g.fillText(s,x,y);if(ls)g.letterSpacing='0px'}
+function text(g,s,x,y,{size=12,color='#fff',align='left',base='alphabetic',font=getFont(),weight=400,ls=0}={}){g.font=`${weight} ${g.wd||''} ${size}px ${font}`;g.fillStyle=color;g.textAlign=align;g.textBaseline=base;if(g.letterSpacing!==undefined)g.letterSpacing=ls+'px';g.fillText(s,x,y);if(ls)g.letterSpacing='0px'}
 let _font;function getFont(){return _font||(_font=getComputedStyle(document.body).fontFamily)}
 
 /* loop: one rAF, several subscribers, paused when hidden */
@@ -86,7 +86,7 @@ const set=(s,v)=>{const e=typeof s==='string'?document.getElementById(s):s;v=Str
 function mount({id,hint='',about='',tries=[],credit=''}){
  const C=window.CATALOG,i=C.findIndex(c=>c.id===id),me=C[i],pv=C[(i+C.length-1)%C.length],nx=C[(i+1)%C.length];
  document.title=me.name+' · Future UI';if(embed)document.body.classList.add('embed');
- const dlg=el('dialog',{},el('h2',{textContent:me.name}),el('p',{textContent:about}),el('h3',{textContent:'Things to try'}),el('ul',{},...tries.map(t=>el('li',{textContent:t}))),el('h3',{textContent:'Keys'}),el('p',{textContent:'F full screen, left and right arrows change station, M sound, A autopilot, H index.'}),...(credit?[el('p',{},el('small',{textContent:credit}))]:[]),el('form',{method:'dialog'},el('button',{textContent:'Close'})));
+ const dlg=el('dialog',{},el('h2',{textContent:me.name}),el('p',{textContent:about}),el('h3',{textContent:'Things to try'}),el('ul',{},...tries.map(t=>el('li',{textContent:t}))),el('h3',{textContent:'Keys'}),el('p',{textContent:'F full screen, left and right arrows change station, M sound, A autopilot, H index. On a large screen, click any small panel to enlarge it and Escape to put it back.'}),...(credit?[el('p',{},el('small',{textContent:credit}))]:[]),el('form',{method:'dialog'},el('button',{textContent:'Close'})));
  const go=c=>location.href=c.id+'.html';
  const b=(t,f,cls='r')=>{const x=el('button',{type:'button',class:cls,textContent:t});x.onclick=f;return x};
  const fs=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});

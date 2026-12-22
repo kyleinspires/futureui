@@ -3,24 +3,24 @@
 <style>
 :root{--bg:#060607;--ink:#fff;--dim:#8e8e98;--line:#2a2a30;--a:#fff;--b:#fff;--font:'Saira',sans-serif}
 body{font-size:14px;font-weight:300}
-main{display:grid;grid-template:minmax(0,1fr) auto/210px minmax(0,1fr) 310px}
-#obj{grid-area:1/1/2/3}
-#pick{grid-area:1/1;z-index:1;padding:22px 0 0 24px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;pointer-events:none}#pick button{pointer-events:auto;border:0;padding:6px 10px 6px 0;text-align:left;color:var(--dim);font-size:16px;line-height:1.15}#pick button small{display:block;font-size:12.5px}#pick button[aria-pressed=true]{background:none;color:#fff;font-weight:600;border-left:3px solid #fff;padding-left:12px}#pick button:hover{color:#fff}
-#eul{grid-area:2/1/3/3;border-top:1px solid var(--line);padding:16px 24px 14px;display:flex;align-items:flex-end;gap:clamp(8px,1.7vw,30px)}#eul div{text-align:left}#eul b{font:400 clamp(24px,3.6vw,54px)/1 'Michroma',sans-serif;display:block;letter-spacing:-.04em}#eul span{color:var(--dim)}#eul i{font:400 clamp(18px,2.4vw,36px)/1.4 'Michroma';font-style:normal;color:var(--dim);align-self:flex-start}
-aside{grid-area:1/3/3/4;border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(150px,1fr) auto;min-height:0}aside>div{border-bottom:1px solid var(--line)}
+main{display:grid;grid-template:auto minmax(0,1fr) 186px auto/clamp(230px,16vw,310px) minmax(0,1fr) 310px}
+#obj{grid-area:1/2/3/3}#dkL{grid-area:2/1/4/2}#dkB{grid-area:3/2;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+#pick{grid-area:1/1;z-index:1;padding:14px 0 8px 20px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;pointer-events:none}#pick button{pointer-events:auto;border:0;padding:6px 10px 6px 0;text-align:left;color:var(--dim);font-size:16px;line-height:1.15}#pick button small{display:block;font-size:12.5px}#pick button[aria-pressed=true]{background:none;color:#fff;font-weight:600;border-left:3px solid #fff;padding-left:12px}#pick button:hover{color:#fff}
+#eul{grid-area:4/1/5/3;border-top:1px solid var(--line);padding:12px 24px 10px;display:flex;align-items:flex-end;gap:clamp(8px,1.7vw,30px)}#eul div{text-align:left}#eul b{font:400 clamp(22px,2.7vw,44px)/1 'Michroma',sans-serif;display:block;letter-spacing:-.04em}#eul span{color:var(--dim)}#eul i{font:400 clamp(18px,2.4vw,36px)/1.4 'Michroma';font-style:normal;color:var(--dim);align-self:flex-start}
+aside{grid-area:1/3/5/4;border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(150px,1fr) auto;min-height:0}aside>div{border-bottom:1px solid var(--line)}
 #dial{height:290px}#ctl{padding:12px 20px 14px}#ctl label{display:flex;justify-content:space-between;color:var(--dim)}#ctl label b{color:#fff;font-weight:500}
-@media(max-height:760px){#dial{height:236px}#eul{padding:10px 24px}#pick button small{display:none}}
+@media(max-height:900px) and (min-width:901px){main{grid-template-rows:auto minmax(0,1fr) 146px auto}#pick button{font-size:14px;padding:2px 10px 2px 0}#pick button small{display:none}#eul{padding:8px 20px}#eul b{font-size:26px}#eul i{font-size:20px}}@media(max-height:760px){#dial{height:236px}#eul{padding:10px 24px}#pick button small{display:none}}
 @media(max-width:900px){main{display:block}#obj{height:76vh}#pick{flex-direction:row;flex-wrap:wrap;padding:12px 16px;gap:6px}#pick button,#pick button[aria-pressed=true]{border:1px solid var(--line);padding:8px 10px}#pick button small{display:none}#eul{flex-wrap:wrap;padding:14px 16px}aside{display:block;border:0}#sli{height:300px}}
 </style></head><body>
 <main>
- <div class="cv" id="obj"></div><div id="pick"></div>
+ <div class="cv" id="obj"></div><div id="pick"></div><div id="dkL"></div><div id="dkB"></div>
  <div id="eul"></div>
  <aside><div class="cv" id="dial"></div><div class="cv" id="sli"></div>
  <div id="ctl"><label for="eye"><span>Viewpoint along w</span><b id="ev"></b></label><input type="range" id="eye" min="0" max="1" step=".005" value=".45"><label for="cut"><span>Slice position</span><b id="cv"></b></label><input type="range" id="cut" min="-1" max="1" step=".005" value="0"></div></aside>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script>
 <script>
-const{lerp,clamp,TAU,glow,text,rgba,set}=FX,DIM='#8e8e98';
+const{lerp,clamp,TAU,glow,text,rgba,set,V}=FX,DIM='#8e8e98';
 /* the six regular solids of four-dimensional space, built from coordinates rather than stored */
 const PHI=(1+Math.sqrt(5))/2,nrm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},dq=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2+(a[3]-b[3])**2;
 const signs=v=>{let o=[[]];for(const x of v)o=o.flatMap(p=>x?[[...p,x],[...p,-x]]:[[...p,0]]);return o};
@@ -42,9 +42,10 @@ let cur=4,morph=1,eye=.45,cut=0,cutAuto=true,P4=[];const tr=v=>[0,1,2,3].map(i=>
 const COL=FX.ramp(['#2ad4ff','#5aa8ff','#c9d6ff','#ffffff','#ffd9ea','#ff6fae','#ff3d7f']);
 const C=FX.canvas('#obj');let zoom=1,gz=1,hov=-1;const wide=()=>innerWidth>900;
 /* project 4D to 3D from a point on the w axis, then 3D to screen */
-function draw(dt,t){const g=C.g,w=C.w,h=C.h;C.clear();const o=get(cur);morph=Math.min(1,morph+dt*.9);zoom=lerp(zoom,gz,1-Math.exp(-dt*8));P4=o.V.map(tr);const D=1.02+Math.pow(1-eye,2.2)*5,cx=wide()?w*.55:w/2,cy=wide()?h/2:h*.56,far=1/(D+.0),sc=Math.min(w*.8,h*.9)*.5*zoom/Math.max(1/Math.sqrt(D*D-1),.12)*(eye>.8?lerp(1,1.9,(eye-.8)*5):1)*1.26;
+function draw(dt,t){const g=C.g,w=C.w,h=C.h;C.clear();const o=get(cur);morph=Math.min(1,morph+dt*.9);zoom=lerp(zoom,gz,1-Math.exp(-dt*8));P4=o.V.map(tr);const D=1.02+Math.pow(1-eye,2.2)*5,cx=w/2,cy=wide()?h/2:h*.56,far=1/(D+.0),sc=Math.min(w*.8,h*.9)*.5*zoom/Math.max(1/Math.sqrt(D*D-1),.12)*(eye>.8?lerp(1,1.9,(eye-.8)*5):1)*1.26;
  const pr=v=>{const k=1/Math.max(.02,D-v[3]),z=v[2]*k*.35,q=1/(1.35-z);return[cx+v[0]*k*sc*q,cy-v[1]*k*sc*q,v[3],v[2]]};const BK=9,B=Array.from({length:BK*3},()=>[]),n=o.sub,L=w*3;const rv=FX.smooth(0,1,morph);
- g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=1;g.beginPath();for(let i=0;i<48;i++){const a=i/48*TAU,r=Math.min(w,h)*.47,q=i%4?r*.985:r*.96;g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}g.moveTo(cx-w,cy);g.lineTo(cx+w,cy);g.moveTo(cx,0);g.lineTo(cx,h);g.stroke();
+ g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=1;g.beginPath();for(let i=0;i<48;i++){const a=i/48*TAU,r=Math.min(w,h)*.485,q=i%4?r*.985:r*.96;g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}g.moveTo(cx-w,cy);g.lineTo(cx+w,cy);g.moveTo(cx,0);g.lineTo(cx,h);g.stroke();
+ {const R=Math.min(w,h)*.5,k=ang.map(a=>(a/TAU%1+1)%1);V.bezel(g,cx,cy,R,[{r:.99,k:'gauge',v:k[3],n:180,w:5,c:'#ff6fae',b:.09},{r:.955,k:'gauge',v:k[4],n:160,w:3,c:'#ff6fae',b:.07},{r:.93,k:'gauge',v:k[5],n:140,w:3,c:'#ff6fae',b:.07},{r:1.03,k:'ticks',n:240,w:6,rot:ang[0],m:20,a:.35},{r:1.07,k:'arcs',n:5,v:.3,rot:ang[1]*.5,w:2,c:'#5aa8ff',a:.6},{r:1.1,k:'arcs',n:9,v:.5,rot:-ang[2]*.5,w:1,a:.3}])}
  for(let ei=0;ei<o.E.length;ei++){if(ei/o.E.length>rv)break;const[a,b]=o.E[ei],p=P4[a],q=P4[b];let pv=null;for(let k=0;k<=n;k++){const u=k/n,v=[0,1,2,3].map(i=>p[i]+(q[i]-p[i])*u),l=1/Math.hypot(...v);const s=pr(v.map(x=>x*l));if(pv&&Math.abs(s[0]-pv[0])+Math.abs(s[1]-pv[1])<L){const W=clamp(((s[2]+1)/2*BK)|0,0,BK-1),d=s[3]>.3?2:s[3]>-.3?1:0;B[W*3+d].push(pv[0],pv[1],s[0],s[1])}pv=s}}
  g.globalCompositeOperation='lighter';const big=o.E.length>500;for(let i=0;i<B.length;i++){const q=B[i];if(!q.length)continue;const c=COL.rgb((i/3|0)/(BK-1)),d=i%3;g.beginPath();for(let k=0;k<q.length;k+=4){g.moveTo(q[k],q[k+1]);g.lineTo(q[k+2],q[k+3])}const wn=(i/3|0)/(BK-1);if(!big||d===2){g.strokeStyle=rgba(c,big?.07:.13);g.lineWidth=big?5:9;g.stroke()}g.strokeStyle=rgba(c,(big?.22:.4)+d*(big?.24:.28));g.lineWidth=(big?.7:1.3)+d*.45+wn*(big?.6:1.6);g.stroke()}g.globalCompositeOperation='source-over';
  const sz=o.V.length>200?1.8:o.V.length>60?2.6:5;for(const v of P4){const s=pr(v);if(Math.abs(s[0]-cx)>w)continue;g.fillStyle=rgba(COL.rgb((s[2]+1)/2),.9);const z=sz*(1+.5*s[2]);g.fillRect(s[0]-z,s[1]-z,z*2,z*2)}
@@ -61,6 +62,21 @@ function choose(i){cur=i;const o=get(i);morph=.12;FX.$$('#pick button').forEach(
 S.forEach((o,i)=>{const b=FX.el('button',{type:'button','aria-pressed':'false'},o.n,FX.el('small',{textContent:['Simplest of all','Four-dimensional cube','Cross shape','Unique to four dimensions','Built from dodecahedra','Built from tetrahedra'][i]}));b.onclick=()=>{choose(i);FX.sound.ok()};FX.$('#pick').append(b)});
 const ey=FX.range('#eye',v=>{eye=v;set('ev',v<.12?'Far away':v<.55?'Outside':v<.9?'Close':'On the surface')});ey.set(.45);const ct=FX.range('#cut',(v,u)=>{cut=v;if(u)cutAuto=false;set('cv',v.toFixed(2))});ct.set(0);
 choose(4);for(let i=0;i<6;i++)turn(i,.4+i*.7);let fr=0;FX.loop((dt,t)=>{for(let i=0;i<6;i++){turn(i,(rate[i]+kick[i])*dt);kick[i]*=Math.exp(-dt*2.2)}if(++fr%200===0)ortho();draw(dt,t);slice(dt,t);dials()});
+/* ---------- cells ---------- */
+const WH=new Float32Array(36),WP=V.peaks(36,.6),EL=new Float32Array(30),PRF=new Float32Array(49),MEM=new Float32Array(16),HIS=PL.map((_,i)=>V.rec(()=>Math.sin(ang[i]),{n:130,hz:6}));let vo=0,elM=0;
+FX.loop(dt=>{WH.fill(0);for(const p of P4)WH[clamp((p[3]+1)/2*36|0,0,35)]++;const m=Math.max(...WH)||1;for(let i=0;i<36;i++)WH[i]/=m;WP.up(WH,dt);vo+=dt*16;MEM.set(R)});
+/* how many edges each possible slice would cross: the true cross-section profile at this instant */
+FX.loop(()=>{const o=get(cur);if(P4.length!==o.V.length)return;PRF.fill(0);for(const[a,b]of o.E){let p=(P4[a][3]+1)*24,q=(P4[b][3]+1)*24;if(p>q)[p,q]=[q,p];for(let k=Math.ceil(p);k<=q&&k<49;k++)PRF[k]++}EL.fill(0);const D=1.02+Math.pow(1-eye,2.2)*5;let mx=0;const ln=[];for(const[a,b]of o.E){const p=P4[a],q=P4[b],k=1/(D-p[3]),l=1/(D-q[3]);const d=Math.hypot(p[0]*k-q[0]*l,p[1]*k-q[1]*l,p[2]*k-q[2]*l);ln.push(d);if(d>mx)mx=d}elM=lerp(elM||mx,mx,.15);for(const d of ln)EL[clamp(d/elM*29|0,0,29)]++},.07);
+const hk={frame:'rule'},sgn=v=>(v<0?'−':'+')+Math.abs(v).toFixed(3);
+FX.deck('#dkL',{...hk,cols:[1,1],rows:[1.05,1.05,1.35,1.2]},[
+{t:'Corners along w',v:()=>'cut '+cut.toFixed(2),at:[0,0,2],d(g,w,h){const b=w/36;for(let i=0;i<36;i++){g.fillStyle=COL(i/35);g.fillRect(b*i,h-h*WH[i],b-1.5,h*WH[i]);g.fillStyle='#fff';g.fillRect(b*i,h-h*clamp(WP.v[i])-1,b-1.5,1)}const x=w*(cut+1)/2;g.fillStyle='#fff';g.fillRect(x-.5,0,1,h);g.fillRect(x-4,0,8,2)}},
+{t:'Size of every slice',v:()=>{const k=(cut+1)*24;return Math.round(PRF[Math.round(k)])+' corners'},at:[0,1,2],d(g,w,h){V.grid(g,0,0,w,h,8,2,.08);const m=Math.max(...PRF)*1.1||1,Y=V.line(g,0,0,w,h,PRF,{min:0,max:m,color:'#ffffff',dot:false}),x=w*(cut+1)/2;g.fillStyle='rgba(255,255,255,.4)';g.fillRect(x,0,1,h);g.fillStyle='#ff6fae';g.fillRect(x-3,Y(PRF[clamp(Math.round((cut+1)*24),0,48)])-3,6,6)}},
+{t:'Six turns at once',v:()=>'sine of angle',at:[0,2,2],n:1,d(g,w,h){const rh=h/6;HIS.forEach((s,i)=>{const c=i>2?'#ff6fae':'#5aa8ff';V.line(g,24,rh*i+1,w-24,rh-4,s,{min:-1.05,max:1.05,color:c,fill:.12});V.t(g,PL[i][2],0,rh*(i+.6),{color:c,weight:600})})}},
+{t:'Edge lengths seen',at:[0,3],n:3,d(g,w,h){V.bars(g,0,0,w,h,EL,{max:Math.max(...EL,1),seg:4,gap:1.5,color:'#c9d6ff'})}},
+{t:'Matrix bytes',at:[1,3],d(g,w,h){V.hex(g,w,h,MEM)}}]);
+/* the shadow the solid throws on each of the six coordinate planes */
+FX.deck('#dkB',{...hk,cols:[1,1,1,1,1,1,1.45],rows:[1]},[...PL.map((p,i)=>({t:'Shadow on '+p[2],v:()=>Math.round((ang[i]/TAU*360%360+360)%360)+'°',at:[i,0],n:3,d(g,w,h){const o=get(cur),x=w/2,y=h/2,R=Math.min(w,h)/2-3,a=p[0],b=p[1],c=i>2?'#ff8fc0':'#8fc0ff';V.arc(g,x,y,R+2,0,TAU,'rgba(255,255,255,.12)');V.ticks(g,x,y,R+3,24,3,'rgba(255,255,255,.3)',ang[i]);g.beginPath();for(let k=0;k<o.E.length;k++){const u=P4[o.E[k][0]],v=P4[o.E[k][1]];if(!u||!v)return;g.moveTo(x+u[a]*R,y-u[b]*R);g.lineTo(x+v[a]*R,y-v[b]*R)}g.strokeStyle=rgba(c,o.E.length>500?.5:.8);g.lineWidth=o.E.length>500?.7:1.1;g.stroke();if(o.V.length<130){g.fillStyle='#fff';for(const u of P4)g.fillRect(x+u[a]*R-1.2,y-u[b]*R-1.2,2.4,2.4)}}})),
+{t:'Corner list',v:()=>get(cur).V.length+' in x, y, z, w',at:[6,0],n:1,d(g,w,h){const rh=13.5,n=P4.length,i0=Math.floor(vo/rh),f=vo%rh;for(let r=0;r<h/rh+1;r++){const k=(i0+r)%n,p=P4[k],y=rh*(r+.8)-f;if(!p)continue;V.t(g,k+1,0,y,{size:9.5});for(let q=0;q<4;q++)V.t(g,sgn(p[q]),w*(.32+q*.226),y,{size:10,align:'right',color:q===3?COL((p[3]+1)/2):'#c9c9d2'})}}}]);
 FX.mount({id:'hyper',hint:'Drag to turn the shape through the fourth dimension. Hold Shift to turn it in ours.',about:'Space with four dimensions allows six perfectly regular solids. Each is built here from its coordinates, turned by a real 4×4 rotation and projected twice to reach your screen. The slice on the right is all that a visitor passing through our world would let us see.',tries:['Move the viewpoint to the surface of the 120-cell and let it swallow you.','Stop every plane except xw, then watch the tesseract turn inside out.','Pass the 24-cell slowly through the slice.','Check the sum at the bottom. It is zero for all six.']});
 let ai=0;FX.auto(()=>{const k=ai++%4;if(k===0)choose((cur+1)%6);else if(k===1)rate=rate.map((_,i)=>Math.random()<.5?0:(Math.random()-.5)*(i>2?.7:.3));else if(k===2){const a=eye,b=[.2,.45,.7,.93][Math.random()*4|0];let u=0;const iv=setInterval(()=>{u+=.012;ey.set(lerp(a,b,FX.smooth(0,1,u)));if(u>=1)clearInterval(iv)},25)}else cutAuto=true},8);
 </script></body></html>
