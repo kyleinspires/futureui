@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Core · Future UI</title><link rel="icon" href="../assets/icon.svg">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Core · Future UI</title><meta name="theme-color" content="#02040c"><link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../core/base.css">
 <style>
 :root{--bg:#02040c;--ink:#e9f1ff;--dim:#8498c4;--line:#16264d;--a:#4c9dff;--hot:#ff5a3c;--font:'Saira',sans-serif}
@@ -21,7 +21,11 @@ h2{font:600 15px/1.2 var(--font);color:var(--a);margin-bottom:10px}h2 em{float:r
 .l2,.r2{border-top:1px solid var(--line)}
 .crit{--a:#ff5a3c;--line:#4a1a16}
 @media(max-height:900px) and (min-width:901px){main{grid-template-rows:minmax(0,1fr) minmax(0,1.15fr) 142px}section{padding:9px 14px}h2{margin-bottom:6px}#phase{min-height:60px}#flow{min-height:100px}}
-@media(max-width:900px){main{display:flex;flex-direction:column}#col{order:-1;height:74vh}.fads{height:240px;flex:none}#phase,#flow{height:260px;flex:none}#log{height:180px;flex:none}section{border-top:1px solid var(--line)}#strips{height:180px;flex:none!important}}
+/* phone */
+.phone #over{padding:12px 14px}.phone #over b{font-size:46px}.phone #over span{display:none}.phone #msg{font-size:13.5px;padding:5px 12px}
+.phone section section{padding:12px!important}.phone .fads{height:190px;flex:none;gap:10px}.phone #flow{height:270px!important;flex:none}.phone #strips{height:150px!important;flex:none!important}.phone .r2{grid-template-columns:1fr 1fr!important;gap:12px!important}.phone #phase{height:130px!important;flex:none}.phone #log{height:130px;flex:none}.phone .btns button{min-height:44px}
+/* panes */
+.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <section><h2>Injection control<em id="mode">Automatic</em></h2><div class="fads" id="fads"></div>
@@ -32,7 +36,7 @@ h2{font:600 15px/1.2 var(--font);color:var(--a);margin-bottom:10px}h2 em{float:r
  <section class="l2" style="grid-area:3/1"><h2>Core telemetry</h2><div class="cv" id="strips" style="flex:1"></div></section>
  <section class="r2" style="grid-area:3/3;display:grid;grid-template-columns:1fr 1fr;gap:18px"><div style="display:flex;flex-direction:column;min-height:0"><h2>Stability map</h2><div class="cv" id="phase"></div></div><div style="display:flex;flex-direction:column;min-height:0"><h2>Log</h2><ul id="log"></ul></div></section>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
 <script>
 const{lerp,clamp,TAU,glow,text,rgba,set,Strip,V}=FX,BLUE='#4c9dff',VIO='#b18cff',HOT='#ff5a3c',WH='#e9f1ff',DIM='#8498c4';
 /* Plant state. Mismatch between injectors becomes waste heat, heat squared presses on the field, and a weak field bleeds integrity. */
@@ -102,7 +106,7 @@ void main(){vec2 u=(gl_FragCoord.xy-.5*R)/R.y;vec3 c=vec3(0);float ay=abs(u.y);
  c+=ln(u.y,.0008)*step(.16,ax)*blue*.8;c+=smoothstep(.003,0.,ay)*step(.16,ax)*smoothstep(.85,1.,fract(ax*3.-ph*.9))*vec3(.8,.9,1.)*P*2.;
  float arc=.0012/(abs(ax-.085-.05*fbm(vec2(u.y*9.,t*6.)))+.0012)*step(.62,n(vec2(floor(t*3.),floor(u.y*6.))))*(1.-I);c+=hot*arc*1.5;
  c*=mix(.08,1.,on);c+=vec3(.0,.012,.04);c+=fl*fl*vec3(1.,.9,.8)*1.6;c*=1.-.35*smoothstep(.3,.75,length(u*vec2(1.2,.8)));
- c=1.-exp(-c*1.35);o=vec4(pow(c,vec3(.92)),1);}`);else FX.$('#col').append('This station needs WebGL 2.');
+ c=1.-exp(-c*1.35);c=pow(c,vec3(.92));/* dark parts of the shaft are clear, so the lamps behind show through */o=vec4(c,clamp(max(c.r,max(c.g,c.b))*2.4+.12,0.,1.));}`);else FX.$('#col').append('This station needs WebGL 2.');
 function drawCol(t){if(!gl)return;gl.viewport(0,0,C.c.width,C.c.height);pr.use();onl=lerp(onl,S.online,.05);pr.f('R',C.c.width,C.c.height);const u={t,ph:S.ph,m:S.m*onl,am:S.am*onl,T:S.T,I:S.I,P:S.P,fl:S.flash,on:onl,field:S.field};for(const k in u)pr.f(k,u[k]);gl.drawArrays(gl.TRIANGLES,0,3)}
 
 /* rings around the reaction: containment, field, heat and the turn of the chamber itself */
@@ -142,6 +146,8 @@ FX.deck('#dkR',{...ck,cols:[1,1,1,1],rows:[1,1,1]},[
 {t:'Rates',v:()=>sgn(dT*100,1)+' heat',at:[1,2],d(g,w,h){V.line(g,0,0,w,h/2-2,rdT,{min:-.12,max:.12,color:'#ffb37a'});V.line(g,0,h/2+2,w,h/2-2,rdI,{min:-.12,max:.12,color:VIO});g.fillStyle='rgba(255,255,255,.2)';g.fillRect(0,h/4,w,1);g.fillRect(0,h*.75,w,1)}},
 {t:'Load balance',at:[2,2],v:()=>SYS.filter(s=>s.on).length+' of 8',d(g,w,h){const R=Math.min(w,h)/2-9,x=w/2,y=h/2;V.polar(g,x,y,R,SYS.map(s=>Math.sqrt(s.v)),{max:.6});SYS.forEach((s,i)=>{const a=i/8*TAU-Math.PI/2;V.t(g,s.n[0],x+Math.cos(a)*(R+6),y+Math.sin(a)*(R+6)+3,{size:9,align:'center',color:s.on?WH:HOT})})}},
 {t:'Plant memory',at:[3,2],d(g,w,h){V.hex(g,w,h,MEM)}}]);
-FX.mount({id:'core',hint:'Drag the injector columns. Keep matter and antimatter matched, or do not.',about:'A small set of coupled equations drives everything here. Power depends on the smaller of the two injector flows. Mismatch becomes waste heat. Heat squares into pressure on the containment field, and once the field falls behind, integrity bleeds away.',tries:['Press Overdrive and try to hold it by feathering coolant and field.','Pull antimatter well below matter and watch the stability map drift.','Cut the warp field and see its share flow to everything else.','Let it breach. A new core arrives in eight seconds.'],credit:'The plant model is invented, but it is a real dynamic system: nothing on this screen is scripted.'});
+FX.mount({id:'core',z:{hero:'#col',left:['main>section:nth-of-type(1)','#dkL','.l2'],right:['main>section:nth-of-type(2)','#dkR','.r2'],over:'#over',c:['#ff5fc0','#9a7bff'],bloom:.8},
+m:{hero:['#col'],size:'44%',tabs:[['Control','main>section:nth-of-type(1)'],['Power','main>section:nth-of-type(2)'],['Plant','#dkL'],['Output','#dkR'],['Log','.l2','.r2']]},
+hint:'Drag the injector columns. Keep matter and antimatter matched, or do not.',about:'A small set of coupled equations drives everything here. Power depends on the smaller of the two injector flows. Mismatch becomes waste heat. Heat squares into pressure on the containment field, and once the field falls behind, integrity bleeds away.',tries:['Press Overdrive and try to hold it by feathering coolant and field.','Pull antimatter well below matter and watch the stability map drift.','Cut the warp field and see its share flow to everything else.','Let it breach. A new core arrives in eight seconds.'],credit:'The plant model is invented, but it is a real dynamic system: nothing on this screen is scripted.'});
 let ai=0;FX.auto(()=>{const k=ai++%5;if(!S.online)return;if(k===0)over();else if(k===1){SP.cool=1;SP.field=1;SP.m=SP.am=.6}else if(k===2){setAuto(true);cut(SYS[Math.random()*8|0])}else if(k===3)SYS.forEach(s=>s.on=true);else setAuto(true)},8);
 </script></body></html>

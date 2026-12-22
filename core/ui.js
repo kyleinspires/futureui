@@ -1,6 +1,11 @@
 /* Future UI shared engine. No dependencies, works from file:// and any static host. */
 const FX=(()=>{
 const q=new URLSearchParams(location.search),embed=q.has('embed');
+/* phone layout: any narrow window, or a touch screen whose short side is phone sized. ?view=phone or ?view=desk forces one */
+const isPhone=()=>q.get('view')==='phone'||(q.get('view')!=='desk'&&(innerWidth<=900||(matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<=600)));
+const phone=isPhone(),root=document.documentElement,shape=()=>{root.classList.toggle('land',innerWidth>innerHeight*1.15)};root.classList.toggle('phone',phone);root.classList.toggle('desk',!phone);shape();
+{let t;addEventListener('resize',()=>{shape();clearTimeout(t);t=setTimeout(()=>{if(isPhone()!==phone)location.reload()},400)})}
+const cvs=[],recs=[];
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2,RAD=Math.PI/180;
 const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a));return v*v*(3-2*v)};
@@ -19,10 +24,11 @@ const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const 
 function canvas(box,{dpr=2,gl=false,opts}={}){
  box=typeof box==='string'?$(box):box;const c=document.createElement('canvas');box.append(c);
  const o={c,box,w:1,h:1,r:1,dirty:true,onsize:null};
- if(gl){o.gl=c.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',...opts});}else o.g=c.getContext('2d',opts);
- const size=()=>{const b=box.getBoundingClientRect(),r=Math.min(devicePixelRatio||1,dpr);o.w=Math.max(1,b.width);o.h=Math.max(1,b.height);o.r=r;c.width=Math.round(o.w*r);c.height=Math.round(o.h*r);if(o.g)o.g.setTransform(r,0,0,r,0,0);o.dirty=true;o.onsize&&o.onsize()};
+ if(gl){o.gl=c.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance',...opts});}else o.g=c.getContext('2d',opts);
+ /* panes are shown at a slight angle, so small canvases carry spare resolution to stay sharp */
+ const size=()=>{const w=box.clientWidth,h=box.clientHeight,r=Math.max(Math.min(devicePixelRatio||1,phone?Math.min(dpr,2):dpr),!phone&&!gl&&w*h<innerWidth*innerHeight*.3?1.5:0);o.w=Math.max(1,w);o.h=Math.max(1,h);o.r=r;c.width=Math.round(o.w*r);c.height=Math.round(o.h*r);if(o.g)o.g.setTransform(r,0,0,r,0,0);o.dirty=true;o.onsize&&o.onsize()};
  o.size=size;size();new ResizeObserver(size).observe(box);
- o.clear=()=>o.g.clearRect(0,0,o.w,o.h);
+ o.clear=()=>o.g.clearRect(0,0,o.w,o.h);cvs.push(o);
  return o}
 /* bright line with a soft halo, without shadowBlur */
 function glow(g,color,w,path,k=.16){g.lineJoin='round';g.beginPath();path(g);for(const[e,m]of[[15,.28],[8,.5],[3.5,1]]){g.strokeStyle=rgba(color,k*m);g.lineWidth=w+e;g.stroke()}g.strokeStyle=typeof color==='string'?color:rgba(color);g.lineWidth=w;g.stroke()}
@@ -76,17 +82,26 @@ let autoBtn;const auto=(f,every=6)=>{autoF=f;autoE=every;autoA=every-1.5;loop(dt
 
 function range(sel,f){const i=typeof sel==='string'?$(sel):sel;const u=()=>{i.style.setProperty('--p',(i.value-i.min)/(i.max-i.min)*100+'%')};i.addEventListener('input',()=>{u();f&&f(+i.value,true)});u();i.set=v=>{i.value=v;u();f&&f(+i.value,false)};return i}
 /* pointer dragging in canvas-local coordinates */
-function drag(box,{down,move,up,hover}){const e=typeof box==='string'?$(box):box;let on=false;const at=v=>{const b=e.getBoundingClientRect();return[v.clientX-b.left,v.clientY-b.top,b.width,b.height]};
+function drag(box,{down,move,up,hover}){const e=typeof box==='string'?$(box):box;let on=false;const at=v=>{const w=e.clientWidth,h=e.clientHeight,n=v.target;if(n===e||(n.tagName==='CANVAS'&&n.parentNode===e))return[v.offsetX,v.offsetY,w,h];const b=e.getBoundingClientRect();return[(v.clientX-b.left)*w/b.width,(v.clientY-b.top)*h/b.height,w,h]};
  e.addEventListener('pointerdown',v=>{const p=at(v);if(down&&down(...p,v)===false)return;on=true;e.setPointerCapture(v.pointerId)});
  e.addEventListener('pointermove',v=>{const p=at(v);on?move&&move(...p,v):hover&&hover(...p,v)});
  const u=v=>{if(on){on=false;up&&up(...at(v),v)}};e.addEventListener('pointerup',u);e.addEventListener('pointercancel',u);e.addEventListener('pointerleave',v=>{if(!on&&hover)hover(-1,-1,1,1,v)})}
 const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const set=(s,v)=>{const e=typeof s==='string'?document.getElementById(s):s;v=String(v);if(e&&e.textContent!==v)e.textContent=v};
 
-function mount({id,hint='',about='',tries=[],credit=''}){
+/* phone layout: the main view stays put at the top, a row of tabs sits under it, and everything else scrolls beneath */
+function phoneLayout({hero,size='46%',tabs}){
+ const main=$('main'),H=el('div',{class:'hero'}),T=el('nav',{class:'tabs'}),S=el('div',{class:'sheet'}),plan=tabs.map(([n,...s])=>[n,s.flatMap(q=>$$(q))]);T.setAttribute('aria-label','Panels');
+ H.append(...hero.flatMap(q=>$$(q)));let held=-1e9,cur=null;const mark=k=>{if(k!==cur){cur=k;secs.forEach(([,b],i)=>b.setAttribute('aria-current',i===k))}};const secs=plan.map(([n,es])=>{const s=el('section',{},...es);s.setAttribute('aria-label',n);S.append(s);const b=el('button',{type:'button',textContent:n});b.onclick=()=>{main.classList.remove('big');held=performance.now();mark(secs.findIndex(q=>q[1]===b));S.scrollTo({top:s.offsetTop-6,behavior:'smooth'});sound.tick()};T.append(b);return[s,b]});
+ const x=el('button',{type:'button',class:'grow'},el('i'));const gl=()=>x.setAttribute('aria-label',main.classList.contains('big')?'Show the panels':'Enlarge the main view');x.onclick=()=>{main.classList.toggle('big');gl()};gl();T.append(x);
+ for(const w=document.createTreeWalker(S,4);w.nextNode();){const n=w.currentNode;if(/click/i.test(n.data))n.data=n.data.replace(/click/g,'tap').replace(/Click/g,'Tap')}
+ main.style.setProperty('--hero',size);main.append(H,T,S);const spy=()=>{if(performance.now()-held<900)return;const y=S.scrollTop+S.clientHeight*.3,end=S.scrollTop+S.clientHeight>S.scrollHeight-4;let k=0;secs.forEach(([s],i)=>{if(s.offsetTop<=y)k=i});if(end&&S.scrollTop>4)k=secs.length-1;mark(S.scrollTop<8?0:k)};S.addEventListener('scroll',spy,{passive:true});spy();for(const c of cvs)c.size()/* before the first frame, so nothing draws at zero width */}
+
+function mount({id,hint='',about='',tries=[],credit='',z,m}){
+ if(phone&&m)phoneLayout(m);
  const C=window.CATALOG,i=C.findIndex(c=>c.id===id),me=C[i],pv=C[(i+C.length-1)%C.length],nx=C[(i+1)%C.length];
  document.title=me.name+' · Future UI';if(embed)document.body.classList.add('embed');
- const dlg=el('dialog',{},el('h2',{textContent:me.name}),el('p',{textContent:about}),el('h3',{textContent:'Things to try'}),el('ul',{},...tries.map(t=>el('li',{textContent:t}))),el('h3',{textContent:'Keys'}),el('p',{textContent:'F full screen, left and right arrows change station, M sound, A autopilot, H index. On a large screen, click any small panel to enlarge it and Escape to put it back.'}),...(credit?[el('p',{},el('small',{textContent:credit}))]:[]),el('form',{method:'dialog'},el('button',{textContent:'Close'})));
+ const dlg=el('dialog',{},el('h2',{textContent:me.name}),el('p',{textContent:about}),el('h3',{textContent:'Things to try'}),el('ul',{},...tries.map(t=>el('li',{textContent:t}))),el('h3',{textContent:'Keys'}),el('p',{textContent:'F full screen, left and right arrows change station, M sound, A autopilot, H index. Click any small panel to enlarge it and Escape to put it back.',hidden:phone}),...(phone?[el('p',{textContent:'Tap any small panel to enlarge it, and again to put it back. The tabs jump between panels, and the arrow beside them gives the main view the whole screen.'})]:[]),...(credit?[el('p',{},el('small',{textContent:credit}))]:[]),el('form',{method:'dialog'},el('button',{textContent:'Close'})));
  const go=c=>location.href=c.id+'.html';
  const b=(t,f,cls='r')=>{const x=el('button',{type:'button',class:cls,textContent:t});x.onclick=f;return x};
  const fs=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
@@ -97,7 +112,9 @@ function mount({id,hint='',about='',tries=[],credit=''}){
  addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||dlg.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k==='f')fs();else if(k==='arrowright')go(nx);else if(k==='arrowleft')go(pv);else if(k==='m'){sound.toggle();su()}else if(k==='h')location.href='../index.html';else if(k==='a'){autoOn=!autoOn;au()}else if(k==='?')dlg.showModal()});
  let qt;const wake=()=>{document.body.classList.remove('quiet');clearTimeout(qt);qt=setTimeout(()=>document.fullscreenElement&&document.body.classList.add('quiet'),2600)};
  document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);wake()});addEventListener('pointermove',wake);
+ if(phone)dlg.querySelector('form').before(el('div',{class:'opts'},autoBtn,sb));if(!document.documentElement.requestFullscreen)rail.lastChild.remove();
+ if(FX.depth)FX.depth(z);
  try{if(localStorage.fxs&&!embed)addEventListener('pointerdown',()=>{sound.toggle(true);su()},{once:true})}catch{}
 }
-return{$,$$,q,embed,clamp,lerp,smooth,TAU,RAD,rng,gauss,hash,noise,hex,rgba,mix,ramp,el,canvas,glow,text,loop,Strip,Orbit,program,QUAD,M4,sound,auto,range,drag,fmt,set,mount,pilot:()=>autoF&&autoF()}
+return{$,$$,q,embed,phone,cvs,recs,clamp,lerp,smooth,TAU,RAD,rng,gauss,hash,noise,hex,rgba,mix,ramp,el,canvas,glow,text,loop,Strip,Orbit,program,QUAD,M4,sound,auto,range,drag,fmt,set,mount,pilot:()=>autoF&&autoF()}
 })();

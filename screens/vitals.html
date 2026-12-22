@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vitals · Future UI</title><link rel="icon" href="../assets/icon.svg">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vitals · Future UI</title><meta name="theme-color" content="#02080a"><link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../core/base.css">
 <style>
 :root{--bg:#02080a;--ink:#e6fff8;--dim:#7fa89f;--line:#12343a;--a:#3dffc8;--hot:#ff6a5e;--font:'Antonio',sans-serif}
@@ -17,7 +17,11 @@ main{display:grid;grid-template:minmax(0,1.1fr) 148px minmax(0,1fr)/minmax(0,1fr
 @media(max-height:760px) and (min-width:901px){#bpm b{font-size:84px}#bpm p{display:none}#lay{gap:3px;bottom:10px}#lay button{padding:1px 12px;font-size:14px}}@media(max-height:720px){#ctl{padding:10px 18px;gap:8px}.g button{padding:6px}}
 @media(max-height:900px) and (min-width:901px){main{grid-template-rows:minmax(0,1.1fr) 124px minmax(0,1fr)}#bpm b{font-size:100px}#bpm p{display:none}#lay{gap:3px;bottom:10px}#lay button{padding:2px 12px;font-size:14px}#ctl{padding:10px 18px;gap:8px}.g button{padding:6px}#dk3{height:104px}}
 @media(max-width:1150px) and (min-width:901px){main{grid-template-columns:minmax(0,1fr) 260px 270px}#ind{width:270px}}
-@media(max-width:900px){main{display:block}#bed{height:74vh}#ind{position:static;width:auto;height:230px;border:0}#ind canvas{top:auto;bottom:0;height:200px!important}#lanes{height:380px}#ctl{border:0}#poin{height:180px;flex:none}#lay{flex-flow:row wrap;left:16px;width:auto}}
+/* phone */
+.phone #bpm{left:14px;top:0}.phone #bpm b{font-size:64px}.phone #bpm span{font-size:15px}.phone #bpm p{display:none}
+.phone #ind{height:210px!important}.phone #lanes{height:300px!important}.phone #ctl{padding:14px!important}.phone #poin{height:170px!important;flex:none}.phone #dk3{flex:none;margin:0 -8px}.phone #lay{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px!important}.phone #lay button{padding:6px 2px;text-align:center;font-size:14px}
+/* panes */
+.desk main{gap:8px;padding:8px}#bed{background:none}
 </style></head><body>
 <main>
  <div class="cv" id="bed"><div id="bpm"><b></b><span id="rh"></span><p id="st"></p></div><div id="lay"></div><div class="cv" id="ind" style="position:absolute"></div></div>
@@ -26,7 +30,7 @@ main{display:grid;grid-template:minmax(0,1.1fr) 148px minmax(0,1fr)/minmax(0,1fr
  <div class="g"><button id="adr">Adrenaline</button><button id="sed">Sedative</button><button id="arr" class="bad">Induce arrhythmia</button><button id="def" class="bad">Defibrillate</button></div>
  <div class="cv" id="poin"></div><div id="dk3"></div></div>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
 <script>
 const{lerp,clamp,TAU,glow,text,rgba,set,Strip,V:Z}=FX,MINT='#3dffc8',HOT='#ff6a5e',ICE='#7ed4ff',GOLD='#ffd46b',WH='#e6fff8',DIM='#7fa89f';
 /* ---------- physiology ---------- */
@@ -90,13 +94,13 @@ void main(){vec3 p=a.xyz,n=vec3(a.w,b.xy);float ly=b.z,k=b.w;int i=int(ly+.5);
  else if(i==3){float w=fract(k*1.6-t*1.7*(.4+brain)+floor(k*7.)*.13);float pulse=pow(1.-w,18.)*brain;c=mix(gold*.7,vec3(1.),pulse);al=(.15+.17*brain+pulse)*L[3];sz=1.3+pulse*1.8;}
  else{vec3 oc=k<1.5?coral*1.25:k<2.5?ice:k<3.5?vec3(1.,.55,.45):k<4.5?vec3(.85,.5,1.):vec3(1.,.72,.55);c=oc*(.4+rim);al=(k<1.5?.75+beat*.3:.12+.3*rim)*L[4];sz=k<1.5?2.:1.4;}
  c+=vec3(.8,1.,.95)*hit*1.3;al+=hit*.55*(i==0?.7:.4)+past*.08;c+=fl*vec3(1.);al+=fl*.2;gl_PointSize=(sz+hit*1.2)*dpr*z;}`,
- `in vec3 c;in float al;out vec4 o;void main(){o=vec4(c*al*.68,al);}`);
+ `in vec3 c;in float al;out vec4 o;void main(){o=vec4(c*al*${FX.phone?.34:.68},al);}`);
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,DATA,gl.STATIC_DRAW);const A=pr.a('a'),Bb=pr.a('b');gl.enableVertexAttribArray(A);gl.vertexAttribPointer(A,4,gl.FLOAT,false,32,0);gl.enableVertexAttribArray(Bb);gl.vertexAttribPointer(Bb,4,gl.FLOAT,false,32,16);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)}
 const ov=FX.canvas('#bed');ov.c.style.pointerEvents='none';let rot=.4,vrot=0,held=false,scan=1.8,solo=-1;
-const wide=()=>innerWidth>900,geom=()=>{const w=S.w,h=S.h,r=wide()?FX.$('#ind').offsetWidth:0,l=wide()?Math.min(240,w*.15):0,W=w-r-l,H=wide()?h-36:h*.62,s=Math.min(W/2.06,H/.86);return{s,cx:l+W/2-s*.02,cy:wide()?h*.49:h*.56}};
+const wide=()=>!FX.phone,geom=()=>{const w=S.w,h=S.h,r=wide()?FX.$('#ind').offsetWidth:0,l=wide()?Math.min(240,w*.15):0,W=w-r-l,H=wide()?h-36:h*.62,s=Math.min(W/2.06,H/.86);return{s,cx:l+W/2-s*.02,cy:wide()?h*.49:h*.56}};
 S.c.style.cursor='ew-resize';let px=0;S.c.addEventListener('pointerdown',e=>{held=true;px=e.clientY;S.c.setPointerCapture(e.pointerId)});S.c.addEventListener('pointermove',e=>{if(held){const d=e.clientY-px;px=e.clientY;rot+=d*.009;vrot=d*.009*30}});['pointerup','pointercancel'].forEach(k=>S.c.addEventListener(k,()=>held=false));
 function drawBody(dt,t){if(!held){rot+=(vrot+.22)*dt;vrot*=Math.exp(-dt*3)}scan-=dt*.34;if(scan<-.35)scan=2.1;flash=Math.max(0,flash-dt*2.5);for(let i=0;i<5;i++)L[i]=lerp(L[i],LT[i],1-Math.exp(-dt*5));const{s,cx,cy}=geom();
- if(gl){gl.viewport(0,0,S.c.width,S.c.height);gl.clearColor(.008,.031,.039,1);gl.clear(gl.COLOR_BUFFER_BIT);pr.use();pr.f('sc',s*2/S.w,s*2/S.h);pr.f('off',cx/S.w*2-1,1-cy/S.h*2);const u={t,rot,scan,beat:B.squeeze,br:Math.sin(B.rp)*.5+.5,hr:B.mode==='sinus'?B.hr:0,brain:B.brain,fl:flash,dpr:S.r};for(const k in u)pr.f(k,u[k]);pr.f('L',new Float32Array(L),1);gl.drawArrays(gl.POINTS,0,COUNT)}
+ if(gl){gl.viewport(0,0,S.c.width,S.c.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);pr.use();pr.f('sc',s*2/S.w,s*2/S.h);pr.f('off',cx/S.w*2-1,1-cy/S.h*2);const u={t,rot,scan,beat:B.squeeze,br:Math.sin(B.rp)*.5+.5,hr:B.mode==='sinus'?B.hr:0,brain:B.brain,fl:flash,dpr:S.r};for(const k in u)pr.f(k,u[k]);pr.f('L',new Float32Array(L),1);gl.drawArrays(gl.POINTS,0,COUNT)}
  const g=ov.g;ov.clear();const X=y=>cx+(.92-y)*s,x0=X(1.86),x1=X(-.06),top=cy-s*.42,bot=cy+s*.4;g.strokeStyle='rgba(61,255,200,.22)';g.lineWidth=1;g.beginPath();for(const y of[top,bot]){g.moveTo(x0,y+.5);g.lineTo(x1,y+.5)}for(let i=0;i<=36;i++){const x=lerp(x0,x1,i/36),k=i%6?5:11;g.moveTo(x,top);g.lineTo(x,top-k);g.moveTo(x,bot);g.lineTo(x,bot+k)}g.stroke();
  if(scan>-.06&&scan<1.86){const x=X(scan);glow(g,MINT,1.3,c=>{c.moveTo(x,top-14);c.lineTo(x,bot+14)},.25);text(g,`${Math.round(scan*100)} cm`,x+7,bot+24,{size:14,color:MINT})}
  /* pressure pulse running the length of the aorta and legs, and a ring that tightens with each beat */
@@ -145,6 +149,8 @@ const ex=FX.range('#ex',v=>{B.ex=v;set('exv',v<.08?'Rest':v<.35?'Walking':v<.65?
 for(let i=0;i<900;i++){body(1/60,i/60);sample(1/60,i/60)}lastR=0;RR.push(...Array.from({length:40},()=>60/B.hr*(1+FX.gauss()*.03)));let T0=15;
 FX.loop(dt=>{T0+=dt;body(dt,T0);sample(dt,T0);drawBody(dt,T0);drawInd();drawLanes();drawPo()});
 FX.loop(()=>{const s=B.mode;set(FX.$('#bpm b'),s==='sinus'?Math.round(B.hr):s==='fib'?'0':'0');set('rh',s==='sinus'?'beats per minute':s==='fib'?'Ventricular fibrillation':'Shock delivered');set('st',s==='fib'?`No pulse. Automatic shock in ${Math.max(0,Math.ceil(16-B.fibT))} seconds.`:note||(B.adr>.25?'Adrenaline is working.':B.sed>.25?'Sedation is taking hold.':B.hr>150?'Near maximum output.':B.hr>105?'Working hard, coping well.':'Stable and responsive.'));if(s==='sinus'&&T0%12<.2)note='';FX.$('#def').classList.toggle('due',s==='fib')},.15);
-FX.mount({id:'vitals',hint:'Drag up or down to roll the patient. Raise exertion and watch everything follow.',about:'The figure is a mathematical solid, sampled into scan slices with a skeleton, branching vessels, nerves and organs inside. One physiology model feeds the entire screen, so the pulse running down the leg belongs to the same beat as the trace below it.',tries:['Hide the skin and nerves to follow blood out from the heart.','Take exertion to maximum, then give a sedative.','Induce an arrhythmia, then defibrillate before the bed does it for you.'],credit:'A work of fiction, not a medical device. The heart trace uses a sum-of-Gaussians model after McSharry.'});
+FX.mount({id:'vitals',z:{hero:'#bed',right:['#ind','#ctl'],low:['#dk1','#lanes','#dk2'],over:['#bpm','#lay'],c:['#ff6a5e','#7ed4ff','#ffd46b']},
+m:{hero:['#bed'],size:'38%',tabs:[['Traces','#lanes','#ind'],['Control','#lay','#ctl'],['Scan','#dk1'],['Heart','#dk2']]},
+hint:'Drag up or down to roll the patient. Raise exertion and watch everything follow.',about:'The figure is a mathematical solid, sampled into scan slices with a skeleton, branching vessels, nerves and organs inside. One physiology model feeds the entire screen, so the pulse running down the leg belongs to the same beat as the trace below it.',tries:['Hide the skin and nerves to follow blood out from the heart.','Take exertion to maximum, then give a sedative.','Induce an arrhythmia, then defibrillate before the bed does it for you.'],credit:'A work of fiction, not a medical device. The heart trace uses a sum-of-Gaussians model after McSharry.'});
 let ai=0;FX.auto(()=>{const k=ai++%8;if(k===0)ex.set(.75);else if(k===1){LT[0]=.25;LT[1]=0;LT[3]=0;ui()}else if(k===2)ex.set(.3);else if(k===3){LT[0]=.35;LT[1]=1;LT[2]=0;LT[3]=0;LT[4]=.3;ui()}else if(k===4)adr();else if(k===5){LT[0]=.3;LT[1]=0;LT[3]=1.3;LT[4]=0;ui()}else if(k===6)arr();else{ex.set(.12);[1,.55,.9,.55,.9].forEach((v,i)=>LT[i]=v);ui()}},9);
 </script></body></html>

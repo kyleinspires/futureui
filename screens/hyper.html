@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hyper · Future UI</title><link rel="icon" href="../assets/icon.svg">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Hyper · Future UI</title><meta name="theme-color" content="#060607"><link rel="icon" href="../assets/icon.svg">
 <link rel="stylesheet" href="../core/base.css">
 <style>
 :root{--bg:#060607;--ink:#fff;--dim:#8e8e98;--line:#2a2a30;--a:#fff;--b:#fff;--font:'Saira',sans-serif}
@@ -10,15 +10,19 @@ main{display:grid;grid-template:auto minmax(0,1fr) 186px auto/clamp(230px,16vw,3
 aside{grid-area:1/3/5/4;border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(150px,1fr) auto;min-height:0}aside>div{border-bottom:1px solid var(--line)}
 #dial{height:290px}#ctl{padding:12px 20px 14px}#ctl label{display:flex;justify-content:space-between;color:var(--dim)}#ctl label b{color:#fff;font-weight:500}
 @media(max-height:900px) and (min-width:901px){main{grid-template-rows:auto minmax(0,1fr) 146px auto}#pick button{font-size:14px;padding:2px 10px 2px 0}#pick button small{display:none}#eul{padding:8px 20px}#eul b{font-size:26px}#eul i{font-size:20px}}@media(max-height:760px){#dial{height:236px}#eul{padding:10px 24px}#pick button small{display:none}}
-@media(max-width:900px){main{display:block}#obj{height:76vh}#pick{flex-direction:row;flex-wrap:wrap;padding:12px 16px;gap:6px}#pick button,#pick button[aria-pressed=true]{border:1px solid var(--line);padding:8px 10px}#pick button small{display:none}#eul{flex-wrap:wrap;padding:14px 16px}aside{display:block;border:0}#sli{height:300px}}
+/* phone */
+.phone #pick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:10px 10px 0!important;align-items:stretch}.phone #pick button,.phone #pick button[aria-pressed=true]{border:1px solid var(--line)!important;padding:8px 4px;text-align:center;font-size:14px}.phone #pick button[aria-pressed=true]{border-color:#fff!important}.phone #pick button small{display:none}
+.phone #eul{display:flex;padding:12px 14px 14px!important;gap:10px;justify-content:space-between}.phone #eul b{font-size:16px}.phone #eul i{font-size:13px}.phone #eul span{font-size:12px}.phone #dial{height:290px!important}.phone #sli{height:290px!important}
+/* panes */
+.desk main{gap:8px;padding:8px}
 </style></head><body>
 <main>
  <div class="cv" id="obj"></div><div id="pick"></div><div id="dkL"></div><div id="dkB"></div>
  <div id="eul"></div>
- <aside><div class="cv" id="dial"></div><div class="cv" id="sli"></div>
+ <aside><div class="cv free" id="dial"></div><div class="cv" id="sli"></div>
  <div id="ctl"><label for="eye"><span>Viewpoint along w</span><b id="ev"></b></label><input type="range" id="eye" min="0" max="1" step=".005" value=".45"><label for="cut"><span>Slice position</span><b id="cv"></b></label><input type="range" id="cut" min="-1" max="1" step=".005" value="0"></div></aside>
 </main>
-<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script>
+<script src="../core/catalog.js"></script><script src="../core/ui.js"></script><script src="../core/deck.js"></script><script src="../core/depth.js"></script>
 <script>
 const{lerp,clamp,TAU,glow,text,rgba,set,V}=FX,DIM='#8e8e98';
 /* the six regular solids of four-dimensional space, built from coordinates rather than stored */
@@ -40,9 +44,9 @@ function turn(k,a){const[i,j]=PL[k],c=Math.cos(a),s=Math.sin(a);for(let n=0;n<4;
 function ortho(){for(let i=0;i<4;i++){for(let j=0;j<i;j++){let d=0;for(let n=0;n<4;n++)d+=R[i*4+n]*R[j*4+n];for(let n=0;n<4;n++)R[i*4+n]-=d*R[j*4+n]}let l=0;for(let n=0;n<4;n++)l+=R[i*4+n]**2;l=Math.sqrt(l);for(let n=0;n<4;n++)R[i*4+n]/=l}}
 let cur=4,morph=1,eye=.45,cut=0,cutAuto=true,P4=[];const tr=v=>[0,1,2,3].map(i=>R[i*4]*v[0]+R[i*4+1]*v[1]+R[i*4+2]*v[2]+R[i*4+3]*v[3]);
 const COL=FX.ramp(['#2ad4ff','#5aa8ff','#c9d6ff','#ffffff','#ffd9ea','#ff6fae','#ff3d7f']);
-const C=FX.canvas('#obj');let zoom=1,gz=1,hov=-1;const wide=()=>innerWidth>900;
+const C=FX.canvas('#obj');let zoom=1,gz=1,hov=-1;const wide=()=>!FX.phone;
 /* project 4D to 3D from a point on the w axis, then 3D to screen */
-function draw(dt,t){const g=C.g,w=C.w,h=C.h;C.clear();const o=get(cur);morph=Math.min(1,morph+dt*.9);zoom=lerp(zoom,gz,1-Math.exp(-dt*8));P4=o.V.map(tr);const D=1.02+Math.pow(1-eye,2.2)*5,cx=w/2,cy=wide()?h/2:h*.56,far=1/(D+.0),sc=Math.min(w*.8,h*.9)*.5*zoom/Math.max(1/Math.sqrt(D*D-1),.12)*(eye>.8?lerp(1,1.9,(eye-.8)*5):1)*1.26;
+function draw(dt,t){const g=C.g,w=C.w,h=C.h;C.clear();const o=get(cur);morph=Math.min(1,morph+dt*.9);zoom=lerp(zoom,gz,1-Math.exp(-dt*8));P4=o.V.map(tr);const D=1.02+Math.pow(1-eye,2.2)*5,cx=w/2,cy=h/2,far=1/(D+.0),sc=Math.min(w*.8,h*.9)*.5*zoom/Math.max(1/Math.sqrt(D*D-1),.12)*(eye>.8?lerp(1,1.9,(eye-.8)*5):1)*1.26;
  const pr=v=>{const k=1/Math.max(.02,D-v[3]),z=v[2]*k*.35,q=1/(1.35-z);return[cx+v[0]*k*sc*q,cy-v[1]*k*sc*q,v[3],v[2]]};const BK=9,B=Array.from({length:BK*3},()=>[]),n=o.sub,L=w*3;const rv=FX.smooth(0,1,morph);
  g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=1;g.beginPath();for(let i=0;i<48;i++){const a=i/48*TAU,r=Math.min(w,h)*.485,q=i%4?r*.985:r*.96;g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}g.moveTo(cx-w,cy);g.lineTo(cx+w,cy);g.moveTo(cx,0);g.lineTo(cx,h);g.stroke();
  {const R=Math.min(w,h)*.5,k=ang.map(a=>(a/TAU%1+1)%1);V.bezel(g,cx,cy,R,[{r:.99,k:'gauge',v:k[3],n:180,w:5,c:'#ff6fae',b:.09},{r:.955,k:'gauge',v:k[4],n:160,w:3,c:'#ff6fae',b:.07},{r:.93,k:'gauge',v:k[5],n:140,w:3,c:'#ff6fae',b:.07},{r:1.03,k:'ticks',n:240,w:6,rot:ang[0],m:20,a:.35},{r:1.07,k:'arcs',n:5,v:.3,rot:ang[1]*.5,w:2,c:'#5aa8ff',a:.6},{r:1.1,k:'arcs',n:9,v:.5,rot:-ang[2]*.5,w:1,a:.3}])}
@@ -77,6 +81,8 @@ FX.deck('#dkL',{...hk,cols:[1,1],rows:[1.05,1.05,1.35,1.2]},[
 /* the shadow the solid throws on each of the six coordinate planes */
 FX.deck('#dkB',{...hk,cols:[1,1,1,1,1,1,1.45],rows:[1]},[...PL.map((p,i)=>({t:'Shadow on '+p[2],v:()=>Math.round((ang[i]/TAU*360%360+360)%360)+'°',at:[i,0],n:3,d(g,w,h){const o=get(cur),x=w/2,y=h/2,R=Math.min(w,h)/2-3,a=p[0],b=p[1],c=i>2?'#ff8fc0':'#8fc0ff';V.arc(g,x,y,R+2,0,TAU,'rgba(255,255,255,.12)');V.ticks(g,x,y,R+3,24,3,'rgba(255,255,255,.3)',ang[i]);g.beginPath();for(let k=0;k<o.E.length;k++){const u=P4[o.E[k][0]],v=P4[o.E[k][1]];if(!u||!v)return;g.moveTo(x+u[a]*R,y-u[b]*R);g.lineTo(x+v[a]*R,y-v[b]*R)}g.strokeStyle=rgba(c,o.E.length>500?.5:.8);g.lineWidth=o.E.length>500?.7:1.1;g.stroke();if(o.V.length<130){g.fillStyle='#fff';for(const u of P4)g.fillRect(x+u[a]*R-1.2,y-u[b]*R-1.2,2.4,2.4)}}})),
 {t:'Corner list',v:()=>get(cur).V.length+' in x, y, z, w',at:[6,0],n:1,d(g,w,h){const rh=13.5,n=P4.length,i0=Math.floor(vo/rh),f=vo%rh;for(let r=0;r<h/rh+1;r++){const k=(i0+r)%n,p=P4[k],y=rh*(r+.8)-f;if(!p)continue;V.t(g,k+1,0,y,{size:9.5});for(let q=0;q<4;q++)V.t(g,sgn(p[q]),w*(.32+q*.226),y,{size:10,align:'right',color:q===3?COL((p[3]+1)/2):'#c9c9d2'})}}}]);
-FX.mount({id:'hyper',hint:'Drag to turn the shape through the fourth dimension. Hold Shift to turn it in ours.',about:'Space with four dimensions allows six perfectly regular solids. Each is built here from its coordinates, turned by a real 4×4 rotation and projected twice to reach your screen. The slice on the right is all that a visitor passing through our world would let us see.',tries:['Move the viewpoint to the surface of the 120-cell and let it swallow you.','Stop every plane except xw, then watch the tesseract turn inside out.','Pass the 24-cell slowly through the slice.','Check the sum at the bottom. It is zero for all six.']});
+FX.mount({id:'hyper',z:{hero:'#obj',left:['#pick','#dkL'],right:'aside',low:['#dkB','#eul'],c:['#ff6fae','#5aa8ff'],lamps:.8},
+m:{hero:['#obj'],size:'45%',tabs:[['Shape','#pick','#ctl','#eul'],['Turn','#dial'],['Slice','#sli'],['Shadows','#dkB'],['Data','#dkL']]},
+hint:'Drag to turn the shape through the fourth dimension. Hold Shift to turn it in ours.',about:'Space with four dimensions allows six perfectly regular solids. Each is built here from its coordinates, turned by a real 4×4 rotation and projected twice to reach your screen. The slice on the right is all that a visitor passing through our world would let us see.',tries:['Move the viewpoint to the surface of the 120-cell and let it swallow you.','Stop every plane except xw, then watch the tesseract turn inside out.','Pass the 24-cell slowly through the slice.','Check the sum at the bottom. It is zero for all six.']});
 let ai=0;FX.auto(()=>{const k=ai++%4;if(k===0)choose((cur+1)%6);else if(k===1)rate=rate.map((_,i)=>Math.random()<.5?0:(Math.random()-.5)*(i>2?.7:.3));else if(k===2){const a=eye,b=[.2,.45,.7,.93][Math.random()*4|0];let u=0;const iv=setInterval(()=>{u+=.012;ey.set(lerp(a,b,FX.smooth(0,1,u)));if(u>=1)clearInterval(iv)},25)}else cutAuto=true},8);
 </script></body></html>
